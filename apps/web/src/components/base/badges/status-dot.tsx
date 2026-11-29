@@ -12,7 +12,7 @@ import { cx, sortCx } from "@/utils/cx";
  * In dark mode only the halo drops to 40% opacity; the center dot stays solid.
  */
 
-type StatusDotColor = "green" | "yellow" | "indigo";
+type StatusDotColor = "green" | "yellow" | "indigo" | "red";
 
 export interface StatusDotProps extends HTMLAttributes<HTMLSpanElement> {
   color?: StatusDotColor;
@@ -25,11 +25,13 @@ const styles = sortCx({
     green: "bg-status-dot-green-halo",
     yellow: "bg-status-dot-yellow-halo",
     indigo: "bg-status-dot-indigo-halo",
+    red: "bg-status-dot-red-halo",
   },
   dot: {
-    green: "bg-green-500",
-    yellow: "bg-yellow-500",
+    green: "bg-status-success",
+    yellow: "bg-status-warning",
     indigo: "bg-indigo-500",
+    red: "bg-status-error",
   },
 });
 

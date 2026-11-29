@@ -326,31 +326,39 @@
   /* Notification status-icon surfaces. */
   --color-notification-information-background: var(--color-blue-100);
   --color-notification-information-foreground: var(--color-blue-600);
-  --color-notification-success-background:     var(--color-lime-100);
-  --color-notification-success-foreground:     var(--color-lime-600);
-  --color-notification-error-background:       var(--color-rose-100);
-  --color-notification-error-foreground:       var(--color-rose-600);
+  --color-notification-success-background:     var(--color-green-100);
+  --color-notification-success-foreground:     var(--color-green-600);
+  --color-notification-error-background:       var(--color-red-100);
+  --color-notification-error-foreground:       var(--color-red-600);
   --color-notification-center-background:      var(--color-white);
 
-  /* Table status chips. Dark mappings come from the medical dashboard table
-   * in Figma (4139:7202, 4139:7240, 4139:7278, 4139:7315). */
-  --color-status-lime-background:   var(--color-lime-200);
-  --color-status-lime-text:         var(--color-lime-800);
-  --color-status-yellow-background: var(--color-yellow-200);
+  /* Semantic status colors (used by dots, text, alerts) */
+  --color-status-success:           var(--color-green-600);
+  --color-status-error:             var(--color-red-600);
+  --color-status-warning:           var(--color-amber-500);
+  --color-status-info:              var(--color-blue-600);
+
+  /* Table status chips. */
+  --color-status-green-background:  var(--color-green-100);
+  --color-status-green-text:        var(--color-green-800);
+  --color-status-lime-background:   var(--color-green-100);
+  --color-status-lime-text:         var(--color-green-800);
+  --color-status-yellow-background: var(--color-yellow-100);
   --color-status-yellow-text:       var(--color-yellow-800);
-  --color-status-rose-background:   var(--color-rose-200);
-  --color-status-rose-text:         var(--color-rose-800);
-  --color-status-cyan-background:   var(--color-cyan-200);
+  --color-status-rose-background:   var(--color-red-100);
+  --color-status-rose-text:         var(--color-red-800);
+  --color-status-cyan-background:   var(--color-cyan-100);
   --color-status-cyan-text:         var(--color-cyan-800);
-  --color-status-orange-background: var(--color-orange-200);
-  --color-status-orange-text: var(--color-orange-800);
-  --color-status-blue-background:   var(--color-blue-200);
+  --color-status-orange-background: var(--color-orange-100);
+  --color-status-orange-text:       var(--color-orange-800);
+  --color-status-blue-background:   var(--color-blue-100);
   --color-status-blue-text:         var(--color-blue-800);
   --color-status-purple-background: var(--color-purple-100);
   --color-status-purple-text:       var(--color-purple-600);
   --color-status-dot-green-halo:    var(--color-green-100);
-  --color-status-dot-yellow-halo:   var(--color-yellow-200);
+  --color-status-dot-yellow-halo:   var(--color-yellow-100);
   --color-status-dot-indigo-halo:   var(--color-indigo-100);
+  --color-status-dot-red-halo:      var(--color-red-100);
 
   /* Date range selection: the connecting band and its start/end caps. */
   --color-date-range-background:      var(--color-accent-100);
@@ -570,17 +578,25 @@
   --color-separator-border:        var(--color-neutral-800);
   --color-separator-border-strong: color-mix(in srgb, var(--color-neutral-700) 60%, transparent);
 
-  /* Figma's dark table status pairs. */
-  --color-status-lime-background:   color-mix(in srgb, var(--color-lime-950) 60%, transparent);
-  --color-status-lime-text:         var(--color-lime-500);
+  /* Semantic status colors (used by dots, text, alerts) */
+  --color-status-success:           var(--color-green-500);
+  --color-status-error:             var(--color-red-500);
+  --color-status-warning:           var(--color-amber-400);
+  --color-status-info:              var(--color-blue-400);
+
+  /* Dark table status pairs */
+  --color-status-green-background:  color-mix(in srgb, var(--color-green-950) 60%, transparent);
+  --color-status-green-text:        var(--color-green-400);
+  --color-status-lime-background:   color-mix(in srgb, var(--color-green-950) 60%, transparent);
+  --color-status-lime-text:         var(--color-green-400);
   --color-status-yellow-background: color-mix(in srgb, var(--color-yellow-950) 60%, transparent);
-  --color-status-yellow-text:       var(--color-yellow-500);
-  --color-status-rose-background:   color-mix(in srgb, var(--color-rose-950) 60%, transparent);
-  --color-status-rose-text:         var(--color-rose-500);
+  --color-status-yellow-text:       var(--color-yellow-400);
+  --color-status-rose-background:   color-mix(in srgb, var(--color-red-950) 60%, transparent);
+  --color-status-rose-text:         var(--color-red-400);
   --color-status-cyan-background:   color-mix(in srgb, var(--color-cyan-950) 60%, transparent);
   --color-status-cyan-text:         var(--color-cyan-400);
   --color-status-orange-background: color-mix(in srgb, var(--color-orange-950) 60%, transparent);
-  --color-status-orange-text: var(--color-orange-500);
+  --color-status-orange-text:       var(--color-orange-400);
   --color-status-blue-background:   color-mix(in srgb, var(--color-blue-950) 60%, transparent);
   --color-status-blue-text:         var(--color-blue-300);
   --color-status-purple-background: color-mix(in srgb, var(--color-purple-900) 50%, transparent);
@@ -588,6 +604,7 @@
   --color-status-dot-green-halo:    color-mix(in srgb, var(--color-green-800) 40%, transparent);
   --color-status-dot-yellow-halo:   color-mix(in srgb, var(--color-yellow-800) 40%, transparent);
   --color-status-dot-indigo-halo:   color-mix(in srgb, var(--color-indigo-800) 40%, transparent);
+  --color-status-dot-red-halo:      color-mix(in srgb, var(--color-red-800) 40%, transparent);
 
   --color-date-range-background:      var(--color-accent-950);
   --color-date-range-edge-background: var(--color-accent-800);
@@ -763,6 +780,12 @@
   --color-notification-error-background:       var(--color-notification-error-background);
   --color-notification-error-foreground:       var(--color-notification-error-foreground);
   --color-notification-center-background:      var(--color-notification-center-background);
+  --color-status-success:           var(--color-status-success);
+  --color-status-error:             var(--color-status-error);
+  --color-status-warning:           var(--color-status-warning);
+  --color-status-info:              var(--color-status-info);
+  --color-status-green-background:  var(--color-status-green-background);
+  --color-status-green-text:        var(--color-status-green-text);
   --color-status-lime-background:   var(--color-status-lime-background);
   --color-status-lime-text:         var(--color-status-lime-text);
   --color-status-yellow-background: var(--color-status-yellow-background);
@@ -772,7 +795,7 @@
   --color-status-cyan-background:   var(--color-status-cyan-background);
   --color-status-cyan-text:         var(--color-status-cyan-text);
   --color-status-orange-background: var(--color-status-orange-background);
-  --color-status-orange-text: var(--color-status-orange-text);
+  --color-status-orange-text:       var(--color-status-orange-text);
   --color-status-blue-background:   var(--color-status-blue-background);
   --color-status-blue-text:         var(--color-status-blue-text);
   --color-status-purple-background: var(--color-status-purple-background);
@@ -780,6 +803,7 @@
   --color-status-dot-green-halo:    var(--color-status-dot-green-halo);
   --color-status-dot-yellow-halo:   var(--color-status-dot-yellow-halo);
   --color-status-dot-indigo-halo:   var(--color-status-dot-indigo-halo);
+  --color-status-dot-red-halo:      var(--color-status-dot-red-halo);
   --color-date-range-background:      var(--color-date-range-background);
   --color-date-range-edge-background: var(--color-date-range-edge-background);
   --color-calendar-event-blue-background:    var(--color-calendar-event-blue-background);

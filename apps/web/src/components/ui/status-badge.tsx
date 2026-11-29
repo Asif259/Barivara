@@ -14,7 +14,7 @@ export function StatusBadge({ status, lang = "bn" }: StatusBadgeProps) {
   switch (status) {
     case "PAID":
       return (
-        <Chip color="lime" className="gap-1.5">
+        <Chip color="green" className="gap-1.5">
           <StatusDot color="green" />
           {isEn ? "Paid" : "পরিশোধিত"}
         </Chip>
@@ -36,7 +36,7 @@ export function StatusBadge({ status, lang = "bn" }: StatusBadgeProps) {
     case "OVERDUE":
       return (
         <Chip color="rose" className="gap-1.5">
-          <span className="size-1.5 rounded-full bg-status-error" />
+          <StatusDot color="red" />
           {isEn ? "Overdue" : "মেয়াদোত্তীর্ণ"}
         </Chip>
       );
@@ -55,7 +55,7 @@ export function StatusBadge({ status, lang = "bn" }: StatusBadgeProps) {
       );
     case "OCCUPIED":
       return (
-        <Chip color="lime" className="gap-1.5">
+        <Chip color="green" className="gap-1.5">
           <StatusDot color="green" />
           {isEn ? "Occupied" : "ভাড়া দেওয়া"}
         </Chip>
@@ -69,7 +69,7 @@ export function StatusBadge({ status, lang = "bn" }: StatusBadgeProps) {
       );
     case "ACTIVE":
       return (
-        <Chip color="lime" className="gap-1.5">
+        <Chip color="green" className="gap-1.5">
           <StatusDot color="green" />
           {isEn ? "Active" : "সক্রিয়"}
         </Chip>
@@ -82,7 +82,7 @@ export function StatusBadge({ status, lang = "bn" }: StatusBadgeProps) {
       );
     case "COMPLETED":
       return (
-        <Chip color="lime" className="gap-1.5">
+        <Chip color="green" className="gap-1.5">
           <StatusDot color="green" />
           {isEn ? "Completed" : "সম্পন্ন"}
         </Chip>
@@ -90,7 +90,7 @@ export function StatusBadge({ status, lang = "bn" }: StatusBadgeProps) {
     case "REVERSED":
       return (
         <Chip color="rose" className="line-through gap-1.5">
-          <span className="size-1.5 rounded-full bg-status-error" />
+          <StatusDot color="red" />
           {isEn ? "Reversed" : "রিভার্সড (বাতিল)"}
         </Chip>
       );

@@ -27,13 +27,33 @@ import { cx, sortCx } from "@/utils/cx";
  */
 
 type ChipVariant = "bold" | "subtle" | "caption";
-export type ChipColor = "orange" | "lime" | "rose" | "yellow" | "cyan" | "blue" | "purple" | "neutral" | "gray" | "soft";
+export type ChipColor =
+  | "orange"
+  | "lime"
+  | "green"
+  | "success"
+  | "rose"
+  | "red"
+  | "error"
+  | "danger"
+  | "yellow"
+  | "cyan"
+  | "blue"
+  | "purple"
+  | "neutral"
+  | "gray"
+  | "soft";
 
 /** Background and text pair per colour, shared with Tag Group's tags. */
 export const CHIP_COLORS: Record<ChipColor, string> = {
   orange: "bg-status-orange-background text-status-orange-text",
   lime: "bg-status-lime-background text-status-lime-text",
+  green: "bg-status-green-background text-status-green-text",
+  success: "bg-status-green-background text-status-green-text",
   rose: "bg-status-rose-background text-status-rose-text",
+  red: "bg-status-rose-background text-status-rose-text",
+  error: "bg-status-rose-background text-status-rose-text",
+  danger: "bg-status-rose-background text-status-rose-text",
   yellow: "bg-status-yellow-background text-status-yellow-text",
   cyan: "bg-status-cyan-background text-status-cyan-text",
   blue: "bg-status-blue-background text-status-blue-text",
