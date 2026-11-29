@@ -23,22 +23,22 @@
   --color-blue-400:    #3392ff;
 
   /* ----- Accent ramp ---------------------------------------------------------
-   * Primary brand anchor: #50C878 (Emerald Green).
-   * Interactive/selection surfaces (primary button gradient, ghost + link buttons,
+   * Primary brand anchor: #066046 (Architectural Deep Emerald).
+   * Interactive/selection surfaces (primary button, ghost + link buttons,
    * checkbox, radio, switch, slider, tabs, sidebar selected, focus ring,
    * date-range selection) reference accent-* instead of a raw hue.
    * --------------------------------------------------------------------------*/
-  --color-accent-50:  #effbf4;
-  --color-accent-100: #d8f7e3;
-  --color-accent-200: #b5efcc;
-  --color-accent-300: #84e1aa;
-  --color-accent-400: #5fd386;
-  --color-accent-500: #50c878;
-  --color-accent-600: #34a85e;
-  --color-accent-700: #258348;
-  --color-accent-800: #21683c;
-  --color-accent-900: #1c5533;
-  --color-accent-950: #0a2f1a;
+  --color-accent-50:  #edf8f4;
+  --color-accent-100: #d2efe4;
+  --color-accent-200: #a6dfca;
+  --color-accent-300: #6fc7a9;
+  --color-accent-400: #3aa985;
+  --color-accent-500: #148463;
+  --color-accent-600: #066046;
+  --color-accent-700: #054f3a;
+  --color-accent-800: #043e2e;
+  --color-accent-900: #043326;
+  --color-accent-950: #021d16;
 
   /* ----- Typography ----------------------------------------------------------
    * Font sizes, weights, line-heights, and tracking all match Tailwind v4
@@ -408,16 +408,16 @@
   --color-chart-agents-bar:        var(--color-purple-300);
   --color-chart-agents-bar-active: var(--color-purple-400);
 
-  /* Button gradients */
-  --gradient-button-primary-default:  linear-gradient(180deg, var(--color-accent-500)    0%, var(--color-accent-600)    100%);
-  --gradient-button-primary-hover:    linear-gradient(180deg, var(--color-accent-400)    0%, var(--color-accent-500)    100%);
-  --gradient-button-primary-active:   linear-gradient(180deg, var(--color-accent-600)    0%, var(--color-accent-700)    100%);
-  --gradient-button-primary-disabled: linear-gradient(180deg, var(--color-neutral-200) 0%, var(--color-neutral-300) 100%);
+  /* Flat solid button fills (no gradients) */
+  --color-button-primary-default:  var(--color-accent-600);
+  --color-button-primary-hover:    var(--color-accent-700);
+  --color-button-primary-active:   var(--color-accent-800);
+  --color-button-primary-disabled: var(--color-neutral-200);
 
-  --gradient-button-danger-default:   linear-gradient(180deg, var(--color-red-500) 0%, var(--color-red-600) 100%);
-  --gradient-button-danger-hover:     linear-gradient(180deg, var(--color-red-400) 0%, var(--color-red-500) 100%);
-  --gradient-button-danger-active:    linear-gradient(180deg, var(--color-red-600) 0%, var(--color-red-700) 100%);
-  --gradient-button-danger-disabled:  linear-gradient(180deg, var(--color-red-100) 0%, var(--color-red-200) 100%);
+  --color-button-danger-default:   var(--color-red-600);
+  --color-button-danger-hover:     var(--color-red-700);
+  --color-button-danger-active:    var(--color-red-800);
+  --color-button-danger-disabled:  var(--color-red-100);
 }
 
 .dark {
@@ -613,16 +613,8 @@
   --color-calendar-event-emerald-time:       var(--color-emerald-300);
 
   /* Disabled primary CTA: dark, low-emphasis fill with readable muted text. */
-  --gradient-button-primary-disabled: linear-gradient(
-    180deg,
-    var(--color-neutral-700) 0%,
-    var(--color-neutral-800) 100%
-  );
-  --gradient-button-danger-disabled: linear-gradient(
-    180deg,
-    var(--color-red-900) 0%,
-    var(--color-red-950) 100%
-  );
+  --color-button-primary-disabled: var(--color-neutral-800);
+  --color-button-danger-disabled:  var(--color-red-950);
 
   /* Neutral graph structure; categorical and status colors stay unchanged. */
   --color-chart-track:   var(--color-neutral-800);
@@ -887,71 +879,33 @@
 }
 
 @utility bg-button-primary {
-  position: relative;
-  isolation: isolate;
-  background-image: var(--gradient-button-primary-default);
+  background-color: var(--color-button-primary-default);
+  transition: background-color var(--button-transition-ms) ease;
 
-  &::before {
-    content: "";
-    position: absolute;
-    inset: 0;
-    z-index: -1;
-    pointer-events: none;
-    border-radius: inherit;
-    background-image: var(--gradient-button-primary-hover);
-    opacity: 0;
-    transition: opacity var(--button-transition-ms) ease;
-  }
-  &:hover:not(:disabled):not([aria-disabled="true"])::before {
-    opacity: 1;
+  &:hover:not(:disabled):not([aria-disabled="true"]) {
+    background-color: var(--color-button-primary-hover);
   }
   &:active:not(:disabled):not([aria-disabled="true"]) {
-    background-image: var(--gradient-button-primary-active);
-  }
-  &:active:not(:disabled):not([aria-disabled="true"])::before {
-    opacity: 0;
+    background-color: var(--color-button-primary-active);
   }
   &:disabled,
   &[aria-disabled="true"] {
-    background-image: var(--gradient-button-primary-disabled);
-  }
-  &:disabled::before,
-  &[aria-disabled="true"]::before {
-    display: none;
+    background-color: var(--color-button-primary-disabled);
   }
 }
 
 @utility bg-button-danger {
-  position: relative;
-  isolation: isolate;
-  background-image: var(--gradient-button-danger-default);
+  background-color: var(--color-button-danger-default);
+  transition: background-color var(--button-transition-ms) ease;
 
-  &::before {
-    content: "";
-    position: absolute;
-    inset: 0;
-    z-index: -1;
-    pointer-events: none;
-    border-radius: inherit;
-    background-image: var(--gradient-button-danger-hover);
-    opacity: 0;
-    transition: opacity var(--button-transition-ms) ease;
-  }
-  &:hover:not(:disabled):not([aria-disabled="true"])::before {
-    opacity: 1;
+  &:hover:not(:disabled):not([aria-disabled="true"]) {
+    background-color: var(--color-button-danger-hover);
   }
   &:active:not(:disabled):not([aria-disabled="true"]) {
-    background-image: var(--gradient-button-danger-active);
-  }
-  &:active:not(:disabled):not([aria-disabled="true"])::before {
-    opacity: 0;
+    background-color: var(--color-button-danger-active);
   }
   &:disabled,
   &[aria-disabled="true"] {
-    background-image: var(--gradient-button-danger-disabled);
-  }
-  &:disabled::before,
-  &[aria-disabled="true"]::before {
-    display: none;
+    background-color: var(--color-button-danger-disabled);
   }
 }

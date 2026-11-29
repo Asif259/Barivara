@@ -214,7 +214,7 @@ export function Sidebar({
                 className={cx(
                   'relative flex items-center h-10 rounded-xl text-body-medium transition-colors duration-150 group overflow-hidden',
                   isActive
-                    ? 'bg-linear-to-b from-accent-500 to-accent-600 text-white shadow-nav-selected font-medium'
+                    ? 'bg-accent-600 text-white font-medium'
                     : 'text-text-secondary hover:text-text-primary hover:bg-background-secondary-hover'
                 )}
               >

@@ -45,8 +45,8 @@ export function StatCard({
   const content = (
     <Card
       className={cx(
-        'group relative overflow-hidden rounded-3xl border-border-button-default bg-background-primary-default shadow-xs transition-all duration-200',
-        (href || onClick) && 'cursor-pointer hover:border-accent-600/50 hover:shadow-sm active:scale-[0.99]',
+        'group relative overflow-hidden rounded-2xl border-border-button-default bg-background-primary-default transition-colors duration-150',
+        (href || onClick) && 'cursor-pointer hover:border-accent-600/50 active:scale-[0.99]',
         className
       )}
       onClick={onClick}
@@ -79,7 +79,7 @@ export function StatCard({
           {Icon && (
             <div
               className={cx(
-                'flex size-10 shrink-0 items-center justify-center rounded-2xl bg-background-secondary-default text-foreground-icon-primary transition-transform group-hover:scale-105',
+                'flex size-10 shrink-0 items-center justify-center rounded-xl bg-background-secondary-default text-foreground-icon-primary transition-colors',
                 iconBgColor,
                 iconColor
               )}
@@ -115,7 +115,7 @@ export function StatCard({
 
   if (href) {
     return (
-      <Link href={href} className="block focus:outline-none focus-visible:ring-2 focus-visible:ring-border-focus-ring rounded-3xl">
+      <Link href={href} className="block focus:outline-none focus-visible:ring-2 focus-visible:ring-border-focus-ring rounded-2xl">
         {content}
       </Link>
     );

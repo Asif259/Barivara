@@ -113,9 +113,8 @@ export default function DashboardPage() {
     <div className="space-y-10 pb-8">
       <div className="flex flex-col gap-5 border-b border-separator-border pb-6 lg:flex-row lg:items-end lg:justify-between">
         <div>
-          <p className="mb-2 text-caption-1-medium uppercase tracking-[0.14em] text-text-tertiary">BariVara</p>
-          <h1 className="text-title-1-semibold leading-tight tracking-tight text-text-primary">{t.dashboard}</h1>
-          <p className="mt-2 max-w-2xl text-body-medium text-text-secondary">
+          <h1 className="text-title-1-semibold leading-tight tracking-tight text-text-primary text-balance">{t.dashboard}</h1>
+          <p className="mt-1.5 max-w-2xl text-body-medium text-text-secondary text-pretty">
             {isEn
               ? 'A clear view of your properties, occupancy, and rent collection.'
               : 'আপনার বাড়ি, ভাড়াটিয়া এবং ভাড়া আদায়ের সংক্ষিপ্ত সারাংশ।'}
@@ -123,13 +122,13 @@ export default function DashboardPage() {
         </div>
 
         <div className="flex flex-col gap-2 sm:flex-row sm:items-center">
-          <label className="flex h-10 items-center gap-2 rounded-xl border border-border-button-default bg-background-primary-default px-3 text-body-medium text-text-secondary focus-within:ring-2 focus-within:ring-border-focus-ring">
+          <label className="flex h-10 items-center gap-2 rounded-xl border border-border-button-default bg-background-primary-default px-3 text-base sm:text-body-medium text-text-secondary focus-within:ring-2 focus-within:ring-border-focus-ring">
             <Filter className="h-4 w-4 text-foreground-icon-tertiary" />
             <span className="sr-only">{isEn ? 'Filter by property' : 'বাড়ি দিয়ে ফিল্টার করুন'}</span>
             <select
               value={selectedPropertyId}
               onChange={(e) => setSelectedPropertyId(e.target.value)}
-              className="min-w-[150px] bg-transparent text-body-medium font-medium text-text-primary outline-none"
+              className="min-w-[150px] bg-transparent text-base sm:text-body-medium font-medium text-text-primary outline-none"
             >
               <option value="">{isEn ? 'All properties' : 'সকল বাড়ি'}</option>
               {propertiesData?.map((p) => (
@@ -163,7 +162,7 @@ export default function DashboardPage() {
         {isOverviewLoading ? (
           <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
             {Array.from({ length: 4 }).map((_, i) => (
-              <Card key={i} className="rounded-3xl border-border-button-default bg-background-primary-default p-5 shadow-none">
+              <Card key={i} className="rounded-2xl border-border-button-default bg-background-primary-default p-5 shadow-none">
                 <div className="space-y-3">
                   <Skeleton className="h-3.5 w-24" />
                   <Skeleton className="h-7 w-20" />
@@ -235,12 +234,12 @@ export default function DashboardPage() {
 
         {isOverviewLoading ? (
           <div className="grid gap-4 lg:grid-cols-[1.35fr_1fr]">
-            <Skeleton className="h-52 rounded-3xl" />
-            <Skeleton className="h-52 rounded-3xl" />
+            <Skeleton className="h-52 rounded-2xl" />
+            <Skeleton className="h-52 rounded-2xl" />
           </div>
         ) : (
           <div className="grid gap-4 lg:grid-cols-[1.35fr_1fr]">
-            <Card className="rounded-3xl border-border-button-default bg-background-primary-default shadow-xs">
+            <Card className="rounded-2xl border-border-button-default bg-background-primary-default">
               <CardHeader className="border-b border-separator-border pb-4">
                 <div className="flex items-start justify-between gap-4">
                   <div>
@@ -254,14 +253,14 @@ export default function DashboardPage() {
                   <DollarSign className="h-5 w-5 text-accent-600" />
                 </div>
               </CardHeader>
-              <CardContent className="grid gap-6 pt-5 sm:grid-cols-3">
-                <FinancialFigure label={isEn ? 'Expected' : 'প্রত্যাশিত'} value={formatCurrency(currentMonth?.expected || 0, language)} />
-                <FinancialFigure label={isEn ? 'Collected' : 'আদায়কৃত'} value={formatCurrency(currentMonth?.collected || 0, language)} accent />
-                <FinancialFigure label={isEn ? 'Outstanding' : 'বকেয়া'} value={formatCurrency(currentMonth?.outstanding || 0, language)} danger />
+              <CardContent className="grid gap-4 pt-5 sm:grid-cols-3 sm:gap-0 sm:divide-x sm:divide-separator-border">
+                <FinancialFigure label={isEn ? 'Expected' : 'প্রত্যাশিত'} value={formatCurrency(currentMonth?.expected || 0, language)} className="sm:pr-6" />
+                <FinancialFigure label={isEn ? 'Collected' : 'আদায়কৃত'} value={formatCurrency(currentMonth?.collected || 0, language)} accent className="sm:px-6" />
+                <FinancialFigure label={isEn ? 'Outstanding' : 'বকেয়া'} value={formatCurrency(currentMonth?.outstanding || 0, language)} danger className="sm:pl-6" />
               </CardContent>
             </Card>
 
-            <Card className="rounded-3xl border-border-button-default bg-background-primary-default shadow-xs">
+            <Card className="rounded-2xl border-border-button-default bg-background-primary-default">
               <CardHeader className="pb-3">
                 <div className="flex items-start justify-between gap-4">
                   <div>
@@ -277,9 +276,9 @@ export default function DashboardPage() {
                   <span className="pb-1 text-caption-1-regular text-text-tertiary tabular-nums">{formatNumber(currentMonth?.paidCount || 0, language)} {isEn ? 'fully paid' : 'সম্পূর্ণ পরিশোধিত'}</span>
                 </div>
                 <div className="mt-5 h-2 overflow-hidden rounded-full bg-background-secondary-default">
-                  <div className="h-full rounded-full bg-accent-500 transition-all" style={{ width: `${Math.min(Math.max(collectionRate, 0), 100)}%` }} />
+                  <div className="h-full rounded-full bg-accent-600 transition-all" style={{ width: `${Math.min(Math.max(collectionRate, 0), 100)}%` }} />
                 </div>
-                <div className="mt-3 flex items-center justify-between text-caption-1-regular text-text-tertiary">
+                <div className="mt-3 flex items-center justify-between text-caption-1-regular text-text-tertiary tabular-nums">
                   <span>{isEn ? 'Collection progress' : 'আদায়ের অগ্রগতি'}</span>
                   <span>{formatNumber(outstandingCount, language)} {isEn ? 'pending' : 'বকেয়া'}</span>
                 </div>
@@ -318,7 +317,7 @@ export default function DashboardPage() {
       </section>
 
       <section aria-labelledby="outstanding-heading">
-        <Card className="rounded-3xl border-border-button-default bg-background-primary-default shadow-xs overflow-hidden">
+        <Card className="rounded-2xl border-border-button-default bg-background-primary-default overflow-hidden">
           <CardHeader className="flex flex-col gap-3 border-b border-separator-border pb-4 sm:flex-row sm:items-end sm:justify-between">
             <div>
               <div className="flex items-center gap-2">
@@ -401,7 +400,7 @@ export default function DashboardPage() {
                               </span>
                             </div>
                           </TableCell>
-                          <TableCell align="left" className="text-caption-1-regular text-text-tertiary whitespace-nowrap">
+                          <TableCell align="left" className="text-caption-1-regular text-text-tertiary whitespace-nowrap tabular-nums">
                             {rent.month}/{rent.year}
                           </TableCell>
                           <TableCell align="right" className="font-semibold text-text-primary whitespace-nowrap">
@@ -464,7 +463,7 @@ export default function DashboardPage() {
                             <span className="text-text-quaternary">·</span>
                             <span>Unit {rent.agreement?.unit?.unitNumber || '—'}</span>
                             <span className="text-text-quaternary">·</span>
-                            <span>{rent.month}/{rent.year}</span>
+                            <span className="tabular-nums">{rent.month}/{rent.year}</span>
                           </>
                         }
                         action={
@@ -574,9 +573,21 @@ export default function DashboardPage() {
   );
 }
 
-function FinancialFigure({ label, value, accent = false, danger = false }: { label: string; value: string; accent?: boolean; danger?: boolean }) {
+function FinancialFigure({
+  label,
+  value,
+  accent = false,
+  danger = false,
+  className,
+}: {
+  label: string;
+  value: string;
+  accent?: boolean;
+  danger?: boolean;
+  className?: string;
+}) {
   return (
-    <div>
+    <div className={className}>
       <p className="text-caption-1-medium text-text-secondary">{label}</p>
       <p className={cx('mt-2 text-title-2-semibold tracking-tight tabular-nums', danger ? 'text-text-error-primary' : accent ? 'text-accent-600' : 'text-text-primary')}>
         {value}

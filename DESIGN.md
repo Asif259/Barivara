@@ -3,8 +3,8 @@ name: BariVara Unified Design System
 version: 1.3.0
 colors:
   # Primary Brand Palette (Public & Authenticated)
-  primary: "#12664F"
-  primary-hover: "#0E513F"
+  primary: "#066046"
+  primary-hover: "#054F3A"
   secondary: "#307473"
   accent-cyan: "#2DC2BD"
   accent-emerald: "#10B981"
