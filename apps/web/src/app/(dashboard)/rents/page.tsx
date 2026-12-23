@@ -41,12 +41,15 @@ import {
 } from '@/components/ui/bottom-sheet';
 import { CollectPaymentDialog } from '@/components/payments/collect-payment-dialog';
 import { PaymentReceiptDialog } from '@/components/payments/payment-receipt-dialog';
+import { PaymentRemindersDialog } from '@/components/rents/payment-reminders-dialog';
+import { BillingScheduleDialog } from '@/components/rents/billing-schedule-dialog';
 import { GenerateRentDialog } from '@/components/rents/generate-rent-dialog';
 import { RentNoticeDialog } from '@/components/rents/rent-notice-dialog';
 import { GenerateRentNoticesDialog } from '@/components/rents/generate-rent-notices-dialog';
 import { TenantAvatar } from '@/components/ui/tenant-avatar';
 import {
   RiReceiptLine,
+  RiCalendarScheduleLine,
   RiWallet3Line,
   RiSparklingLine,
   RiSearchLine,
@@ -69,6 +72,8 @@ export default function MonthlyRentsPage() {
   const [search, setSearch] = useState('');
 
   const [generateDialogOpen, setGenerateDialogOpen] = useState(false);
+  const [remindersOpen, setRemindersOpen] = useState(false);
+  const [scheduleDialogOpen, setScheduleDialogOpen] = useState(false);
   const [noticesDialogOpen, setNoticesDialogOpen] = useState(false);
   const [paymentDialogOpen, setPaymentDialogOpen] = useState(false);
   const [noticeDialogOpen, setNoticeDialogOpen] = useState(false);
@@ -180,6 +185,13 @@ export default function MonthlyRentsPage() {
             >
               <RiFileList3Line className="w-4 h-4 text-accent-600" />
               {isEn ? 'Rent Notices' : 'ভাড়ার নোটিশ'}
+            </Button>
+            <Button onClick={() => setRemindersOpen(true)} variant="outline" className="h-10">
+              {isEn ? 'Payment reminders' : 'পরিশোধের রিমাইন্ডার'}
+            </Button>
+            <Button onClick={() => setScheduleDialogOpen(true)} variant="outline" className="h-10 gap-2">
+              <RiCalendarScheduleLine className="w-4 h-4" />
+              {t.billingSchedule}
             </Button>
             <Button onClick={() => setGenerateDialogOpen(true)} variant="default" className="h-10 gap-2">
               <RiSparklingLine className="w-4 h-4" />
@@ -771,6 +783,9 @@ export default function MonthlyRentsPage() {
           </BottomSheetContent>
         )}
       </BottomSheet>
+
+      <PaymentRemindersDialog open={remindersOpen} onOpenChange={setRemindersOpen} rents={rents ?? []} />
+      <BillingScheduleDialog open={scheduleDialogOpen} onOpenChange={setScheduleDialogOpen} />
 
       {/* Generate Rent Modal Dialog */}
       <GenerateRentDialog

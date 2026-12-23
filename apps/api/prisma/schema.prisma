@@ -116,6 +116,18 @@ model User {
   isActive        Boolean   @default(true)
   tokenVersion    Int       @default(0)
   signatureFileId String?
+  autoBillingEnabled Boolean @default(false)
+  autoBillingDay Int @default(1)
+  autoBillingPreviousMonth Boolean @default(true)
+  autoBillingLastRunMonth Int?
+  remindersEnabled Boolean @default(false)
+  reminderOffsets Int[] @default([-3, 0, 3])
+  reminderHour Int @default(9)
+  reminderDelivery ReminderChannel @default(IN_APP)
+  reminderLanguage String @default("bn")
+  reminderEmailRecipients String[] @default([])
+  reminderDraftBn String?
+  reminderDraftEn String?
   createdAt       DateTime  @default(now())
   updatedAt       DateTime  @updatedAt
   deletedAt       DateTime?
@@ -123,6 +135,7 @@ model User {
   properties        Property[]
   auditLogs         AuditLog[]
   createdTenants    Tenant[]
+  automatedReminders Reminder[]
   passwordResetTokens PasswordResetToken[]
 
   @@map("users")
@@ -340,10 +353,17 @@ model Reminder {
   createdAt     DateTime        @default(now())
   updatedAt     DateTime        @updatedAt
 
+  automationKey String? @unique
+  automationOwnerId String?
+  deliveryClaimedAt DateTime?
+  deliveryError String?
+  automationOwner User? @relation(fields: [automationOwnerId], references: [id], onDelete: Cascade)
+
   monthlyRent MonthlyRent? @relation(fields: [monthlyRentId], references: [id], onDelete: SetNull)
   tenant      Tenant       @relation(fields: [tenantId], references: [id], onDelete: Cascade)
 
   @@index([scheduledAt, status])
+  @@index([automationOwnerId, scheduledAt])
   @@map("reminders")
 }
 

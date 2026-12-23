@@ -21,6 +21,7 @@ const makeAgreement = (
   dueDay,
   startDate,
   endDate,
+  unit: { unitNumber: "A1", property: { name: "Test property" } },
 });
 
 const makeTxPrisma = () => ({
@@ -41,7 +42,11 @@ let mockTx = makeTxPrisma();
 const mockPrisma = {
   rentalAgreement: { findMany: jest.fn() },
   monthlyRent: { findMany: jest.fn(), createMany: jest.fn(), update: jest.fn() },
-  $transaction: jest.fn(async (callback: any) => callback(mockTx)),
+  $transaction: jest.fn(async (callback: any) => callback({
+    ...mockTx,
+    rentalAgreement: mockPrisma.rentalAgreement,
+    monthlyRent: { ...mockTx.monthlyRent, findMany: mockPrisma.monthlyRent.findMany },
+  })),
 };
 
 describe('MonthlyRentsService — generate', () => {
@@ -56,6 +61,33 @@ describe('MonthlyRentsService — generate', () => {
   // =========================================================================
   // Core generation logic
   // =========================================================================
+  it('previews only the selected month without writing and preserves existing invoices', async () => {
+    const agreements = [
+      makeAgreement('missing'),
+      makeAgreement('existing'),
+      makeAgreement('future', 5, new Date('2026-11-01')),
+      makeAgreement('ended', 5, new Date('2026-08-01'), new Date('2026-09-30')),
+    ];
+    mockPrisma.rentalAgreement.findMany.mockResolvedValue(agreements);
+    mockPrisma.monthlyRent.findMany.mockResolvedValue([
+      { agreementId: 'existing', year: 2026, month: 10, status: RentStatus.CANCELLED },
+    ]);
+
+    const preview = await service.preview(OWNER_ID, { year: 2026, month: 10, periodOnly: true });
+    expect(preview.invoiceCount).toBe(1);
+    expect(preview.existingCount).toBe(1);
+    expect(preview.totalAmount.toString()).toBe('25500');
+    expect(preview.invoices[0]).toMatchObject({
+      agreementId: 'missing', year: 2026, month: 10, unitNumber: 'A1', propertyName: 'Test property',
+    });
+    expect(mockPrisma.monthlyRent.findMany).toHaveBeenCalledWith(expect.objectContaining({
+      where: { agreementId: { in: ['missing', 'existing'] }, year: 2026, month: 10 },
+    }));
+    expect(mockPrisma.$transaction).not.toHaveBeenCalled();
+    expect(mockTx.auditLog.create).not.toHaveBeenCalled();
+    expect(mockTx.monthlyRent.createMany).not.toHaveBeenCalled();
+  });
+
   it('generates rents for all active agreements', async () => {
     const agreements = [makeAgreement('agr-1'), makeAgreement('agr-2')];
     mockPrisma.rentalAgreement.findMany.mockResolvedValue(agreements);

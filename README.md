@@ -408,6 +408,9 @@ The backend provides a structured, versioned REST API (`/api/v1`) with global in
 | | `POST` | `/api/v1/rental-agreements/:id/terminate` | Terminate an agreement and mark unit vacant |
 | **Monthly Rents** | `GET` | `/api/v1/monthly-rents` | Query monthly rent bills filtered by year, month, and status |
 | | `POST` | `/api/v1/monthly-rents/generate` | Idempotently generate rent bills for an active month |
+| | `POST` | `/api/v1/monthly-rents/preview` | Calculate missing invoices without creating them |
+| | `GET/PATCH` | `/api/v1/monthly-rents/billing-schedule` | Read or update owner billing preferences |
+| | `POST` | `/api/v1/monthly-rents/billing-schedule/preview` | Preview the next automatic billing period |
 | **Payments** | `GET` | `/api/v1/payments` | Query payments with filters for method and date range |
 | | `POST` | `/api/v1/payments` | Record rent payment (Cash, Bank, bKash, Nagad, Rocket) |
 | | `POST` | `/api/v1/payments/:id/reverse` | Atomically reverse a payment and restore balance |

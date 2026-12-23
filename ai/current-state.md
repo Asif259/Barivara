@@ -180,3 +180,7 @@ Backend API (/api/v1/...)
 ## 8. Development automation
 
 Both apps are npm workspaces. The root knowledge graph is maintained with `npm run graph:refresh`; Graphify, lint, typecheck, unit tests, integration tests and builds run in GitHub Actions. See [the development workflow](../docs/development-workflow.md) for deployment promotion and local test setup.
+
+## 9. Rental operations automation
+
+Phase 2 begins with optional overdue-rent reconciliation at API startup and every 15 minutes. The job uses the same owner-scoped status transition as the dashboard and rent list. Set `RENT_OVERDUE_AUTOMATION_ENABLED=true` to enable it. Monthly billing automation is also implemented with owner opt-in, day 1–28, current/previous month selection, manual and scheduled previews, and transactionally claimed calendar cycles. Enable the API timer using `RENT_MONTHLY_AUTOMATION_ENABLED=true`. Payment reminders are implemented with owner-configurable due-date offsets, Dhaka send hour, bilingual editable AI drafts, invoice previews, in-app history and approved SMTP recipients. Enable the API timer with `RENT_REMINDER_AUTOMATION_ENABLED=true` and optionally configure `OPENAI_API_KEY` for generic wording generation. AI-assisted landlord summaries are implemented in Reports with a dashboard shortcut, bilingual owner-scoped findings, prior-period comparisons and a standard fallback. Optional AI prioritization sends only generic finding codes using `OPENAI_INSIGHTS_MODEL`. See [scheduled tasks](../workflows/scheduled-tasks.md).

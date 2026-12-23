@@ -29,6 +29,10 @@ const result = spawnSync(process.execPath, [require.resolve('jest/bin/jest'),
     SUPABASE_SERVICE_ROLE_KEY: '',
     SMTP_USER: '',
     SMTP_PASS: '',
+    OPENAI_API_KEY: '',
+    RENT_REMINDER_AUTOMATION_ENABLED: 'false',
+    RENT_MONTHLY_AUTOMATION_ENABLED: 'false',
+    RENT_OVERDUE_AUTOMATION_ENABLED: 'false',
   },
 });
 process.exitCode = result.status ?? 1;

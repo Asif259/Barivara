@@ -138,6 +138,12 @@ export default function DashboardPage() {
               ))}
             </select>
           </label>
+          <Link href="/reports">
+            <Button size="sm" variant="outline" className="h-10 w-full gap-1.5 px-4 sm:w-auto">
+              <TrendingUp className="h-4 w-4" />
+              {t.insightsTitle}
+            </Button>
+          </Link>
           <Link href="/rents">
             <Button size="sm" className="h-10 w-full gap-1.5 px-4 sm:w-auto">
               <Receipt className="h-4 w-4" />

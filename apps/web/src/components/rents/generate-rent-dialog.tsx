@@ -1,12 +1,13 @@
 'use client';
 
 import React, { useState } from 'react';
-import { useForm } from 'react-hook-form';
+import { useForm, useWatch } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import * as z from 'zod';
 import { useQuery } from '@tanstack/react-query';
 import { toast } from 'sonner';
 import { apiClient } from '@/lib/api';
+import { useAuthUser } from '@/stores/auth-store';
 import { useLanguageStore } from '@/stores/language-store';
 import { useTranslation } from '@/lib/translations';
 import { Property, ApiResponse } from '@/lib/types';
@@ -21,6 +22,7 @@ import {
 } from '@/components/ui/dialog';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
+import { BillingPreview, BillingPreviewData } from './billing-preview';
 import { Label } from '@/components/ui/label';
 import { RiReceiptLine, RiLoader4Line, RiSparklingLine } from '@remixicon/react';
 
@@ -43,14 +45,14 @@ const generateSchema = z.object({
   year: z.number().min(2020).max(2035),
   month: z.number().min(1).max(12),
   propertyId: z.string().optional(),
-  includeCurrentMonthNewTenants: z.boolean(),
+  periodOnly: z.boolean(),
 });
 
 type GenerateFormValues = {
   year: number;
   month: number;
   propertyId?: string;
-  includeCurrentMonthNewTenants: boolean;
+  periodOnly: boolean;
 };
 
 interface GenerateRentDialogProps {
@@ -67,22 +69,25 @@ export function GenerateRentDialog({
   const { language } = useLanguageStore();
   const t = useTranslation(language);
   const isEn = language === 'en';
+  const user = useAuthUser();
   const [isLoading, setIsLoading] = useState(false);
+  const [preview, setPreview] = useState<{ key: string; data: BillingPreviewData } | null>(null);
 
   // Fetch Properties
   const { data: properties } = useQuery({
-    queryKey: ['properties-generate-dropdown'],
+    queryKey: ['properties-generate-dropdown', user?.id],
     queryFn: async () => {
       const res = await apiClient.get<ApiResponse<Property[]>>('/properties?limit=100');
       return res.data?.data || [];
     },
-    enabled: open,
+    enabled: open && !!user,
   });
 
   const defaultPeriod = getDefaultRentPeriod();
 
   const {
     register,
+    control,
     handleSubmit,
     reset,
     formState: { errors },
@@ -92,9 +97,19 @@ export function GenerateRentDialog({
       year: defaultPeriod.year,
       month: defaultPeriod.month,
       propertyId: '',
-      includeCurrentMonthNewTenants: false,
+      periodOnly: false,
     },
   });
+
+  const values = useWatch({ control });
+  const previewKey = (data: Partial<GenerateFormValues>) =>
+    JSON.stringify([data.year, data.month, data.propertyId || '', data.periodOnly]);
+  const matchingPreview = preview?.key === previewKey(values) ? preview.data : null;
+
+  function closeDialog(nextOpen: boolean) {
+    if (!nextOpen) setPreview(null);
+    onOpenChange(nextOpen);
+  }
 
   // Automatically reset to the previous calendar month when opened
   React.useEffect(() => {
@@ -104,7 +119,7 @@ export function GenerateRentDialog({
         year: period.year,
         month: period.month,
         propertyId: '',
-        includeCurrentMonthNewTenants: false,
+        periodOnly: false,
       });
     }
   }, [open, reset]);
@@ -115,10 +130,20 @@ export function GenerateRentDialog({
       const payload: Record<string, unknown> = {
         year: Number(data.year),
         month: Number(data.month),
-        includeCurrentMonthNewTenants: !!data.includeCurrentMonthNewTenants,
+        periodOnly: !!data.periodOnly,
       };
       if (data.propertyId) {
         payload.propertyId = data.propertyId;
+      }
+
+      if (!matchingPreview) {
+        try {
+          const response = await apiClient.post<ApiResponse<BillingPreviewData>>('/monthly-rents/preview', payload);
+          setPreview({ key: previewKey(data), data: response.data.data });
+        } catch {
+          toast.error(t.billingPreviewError);
+        }
+        return;
       }
 
       const generatePromise = apiClient.post<ApiResponse<{ generatedCount: number; message?: string }>>(
@@ -144,7 +169,7 @@ export function GenerateRentDialog({
 
       await generatePromise;
       reset();
-      onOpenChange(false);
+      closeDialog(false);
       if (onSuccess) onSuccess();
     } catch {
       // toast.promise displays error
@@ -154,8 +179,8 @@ export function GenerateRentDialog({
   };
 
   return (
-    <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="sm:max-w-md">
+    <Dialog open={open} onOpenChange={(nextOpen) => { if (!isLoading) closeDialog(nextOpen); }}>
+      <DialogContent className="sm:max-w-lg max-h-[90dvh] overflow-y-auto">
         <DialogHeader>
           <DialogTitle className="flex items-center gap-2 text-text-primary">
             <RiReceiptLine className="w-5 h-5 text-accent-600" />
@@ -163,12 +188,13 @@ export function GenerateRentDialog({
           </DialogTitle>
           <DialogDescription className="text-body-medium text-text-tertiary">
             {isEn
-              ? 'Generate all missing rent invoices up to the selected Rent Month for active rental agreements.'
-              : 'সকল সক্রিয় চুক্তির জন্য নির্বাচিত মাস পর্যন্ত অপরিশোধিত ও বকেয়া সকল মাসের বিল এক ক্লিকে তৈরি করুন।'}
+              ? 'Review and generate rent invoices for active rental agreements.'
+              : 'সক্রিয় চুক্তির ভাড়ার বিল পর্যালোচনা করে তৈরি করুন।'}
           </DialogDescription>
         </DialogHeader>
 
         <form onSubmit={handleSubmit(onSubmit)} className="space-y-4">
+          <fieldset disabled={isLoading} className="space-y-4">
           <div className="grid grid-cols-2 gap-3">
             <div className="space-y-2">
               <Label htmlFor="month">{isEn ? 'Month' : 'মাস'}</Label>
@@ -212,38 +238,36 @@ export function GenerateRentDialog({
             </select>
           </div>
 
-          {/* Option for new tenants starting current month (Default: Off) */}
+          {/* Restrict generation to the selected month. */}
           <div className="flex items-start gap-2.5 p-3 rounded-2xl border border-border-button-default bg-background-secondary-default">
             <input
               type="checkbox"
-              id="includeCurrentMonthNewTenants"
+              id="periodOnly"
               className="h-4 w-4 mt-0.5 rounded-sm border-border-button-default text-accent-600 focus:ring-border-focus-ring cursor-pointer"
-              {...register('includeCurrentMonthNewTenants')}
+              {...register('periodOnly')}
             />
             <div className="space-y-0.5 leading-tight">
-              <Label htmlFor="includeCurrentMonthNewTenants" className="text-caption-1-medium font-semibold text-text-primary cursor-pointer">
-                {isEn
-                  ? "Also generate current month's rent for new tenants who started this month"
-                  : 'চলতি মাসে চুক্তি শুরু করা নতুন ভাড়াটিয়াদের চলতি মাসের বিলও একসাথে তৈরি করুন'}
+              <Label htmlFor="periodOnly" className="text-caption-1-medium font-semibold text-text-primary cursor-pointer">
+                {t.billingSelectedMonthOnly}
               </Label>
               <p className="text-[11px] text-text-tertiary">
-                {isEn
-                  ? 'Default (Off): New tenants starting this month will not receive previous month invoices. Check this if you collect current month rent in advance.'
-                  : 'ডিফল্ট (বন্ধ): এই মাসে চুক্তি শুরু করা নতুন ভাড়াটিয়াদের গত মাসের বিল তৈরি হবে না। অগ্রিম ভাড়া আদায়ের জন্য এটি অন করুন।'}
+                {t.billingSelectedMonthOnlyDescription}
               </p>
             </div>
           </div>
 
+          </fieldset>
+          {matchingPreview && <BillingPreview preview={matchingPreview} />}
           <DialogFooter className="pt-2">
             <Button
               type="button"
               variant="outline"
-              onClick={() => onOpenChange(false)}
+              onClick={() => closeDialog(false)}
               disabled={isLoading}
             >
               {t.cancel}
             </Button>
-            <Button type="submit" variant="default" disabled={isLoading} className="gap-2">
+            <Button type="submit" variant="default" disabled={isLoading || matchingPreview?.invoiceCount === 0} className="gap-2">
               {isLoading ? (
                 <>
                   <RiLoader4Line className="w-4 h-4 animate-spin" />
@@ -252,7 +276,7 @@ export function GenerateRentDialog({
               ) : (
                 <>
                   <RiSparklingLine className="w-4 h-4" />
-                  {t.generateRent}
+                  {matchingPreview ? t.generateRent : t.billingPreview}
                 </>
               )}
             </Button>

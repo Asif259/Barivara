@@ -5,9 +5,11 @@ import { useQuery } from '@tanstack/react-query';
 import { toast } from 'sonner';
 import { apiClient } from '@/lib/api';
 import { useLanguageStore } from '@/stores/language-store';
+import { useAuthStore } from '@/stores/auth-store';
 import { useTranslation } from '@/lib/translations';
 import { MonthlyReport, Property, ApiResponse } from '@/lib/types';
-import { formatCurrency } from '@/lib/utils';
+import { formatCurrency, formatNumber } from '@/lib/utils';
+import { LandlordInsights } from '@/components/reports/landlord-insights';
 import { PageHeader } from '@/components/ui/page-header';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
@@ -19,15 +21,16 @@ import {
   RiErrorWarningLine,
   RiCheckboxCircleLine,
   RiWallet3Line,
-  RiBuildingLine,
   RiPieChartLine,
 } from '@remixicon/react';
 
-const currentYear = new Date().getFullYear();
-const currentMonth = new Date().getMonth() + 1;
+const dhakaParts = new Intl.DateTimeFormat('en-US', { year: 'numeric', month: 'numeric', timeZone: 'Asia/Dhaka' }).formatToParts(new Date());
+const currentYear = Number(dhakaParts.find(part => part.type === 'year')?.value);
+const currentMonth = Number(dhakaParts.find(part => part.type === 'month')?.value);
 
 export default function ReportsPage() {
   const { language } = useLanguageStore();
+  const ownerId = useAuthStore(state => state.user?.id);
   const t = useTranslation(language);
   const isEn = language === 'en';
 
@@ -38,7 +41,8 @@ export default function ReportsPage() {
 
   // 1. Fetch Properties
   const { data: properties } = useQuery({
-    queryKey: ['properties-reports-dropdown'],
+    queryKey: ['properties-reports-dropdown', ownerId],
+    enabled: !!ownerId,
     queryFn: async () => {
       const res = await apiClient.get<ApiResponse<Property[]>>('/properties?limit=100');
       return res.data?.data || [];
@@ -49,8 +53,10 @@ export default function ReportsPage() {
   const {
     data: report,
     isLoading,
+    isError,
   } = useQuery({
-    queryKey: ['monthly-report', selectedYear, selectedMonth, selectedPropertyId],
+    queryKey: ['monthly-report', ownerId, selectedYear, selectedMonth, selectedPropertyId],
+    enabled: !!ownerId,
     queryFn: async () => {
       let url = `/reports/monthly?year=${selectedYear}&month=${selectedMonth}`;
       if (selectedPropertyId) url += `&propertyId=${selectedPropertyId}`;
@@ -92,8 +98,9 @@ export default function ReportsPage() {
     }
   };
 
-  const fin = report?.financialSummary;
-  const netIncome = (fin?.collectedRent || 0) - (fin?.totalExpenses || 0);
+  const fin = report?.financial;
+  const netIncome = fin?.netCollection ?? 0;
+  const rate = fin?.collectionRate;
 
   return (
     <div className="space-y-8 pb-8">
@@ -105,7 +112,7 @@ export default function ReportsPage() {
             onClick={handleExportCSV}
             variant="default"
             className="h-10 gap-2"
-            disabled={isExporting}
+            disabled={isExporting || !ownerId}
           >
             <RiDownloadLine className="w-4 h-4" />
             {isEn ? 'Export CSV' : 'CSV রিপোর্ট ডাউনলোড'}
@@ -139,7 +146,7 @@ export default function ReportsPage() {
             onChange={(e) => setSelectedYear(Number(e.target.value))}
             className="h-9 rounded-lg border border-border-button-default bg-background-secondary-default px-3 text-xs font-semibold text-text-primary outline-none"
           >
-            {[2024, 2025, 2026, 2027].map((y) => (
+            {Array.from(new Set([2024, 2025, 2026, 2027, currentYear])).sort((a, b) => a - b).map((y) => (
               <option key={y} value={y}>
                 {y}
               </option>
@@ -169,25 +176,27 @@ export default function ReportsPage() {
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
         {isLoading ? (
           Array.from({ length: 4 }).map((_, i) => <Skeleton key={i} className="h-28 rounded-3xl" />)
+        ) : isError || !fin ? (
+          <p role="alert" className="text-body-medium text-text-error-primary">{t.insightsError}</p>
         ) : (
           <>
             <StatCard
               title={isEn ? 'Collected Revenue' : 'আদায়কৃত মোট ভাড়া'}
-              value={formatCurrency(fin?.collectedRent || 0, language)}
-              subtitle={`${isEn ? 'Expected:' : 'প্রত্যাশিত:'} ${formatCurrency(fin?.expectedRent || 0, language)}`}
+              value={formatCurrency(fin?.collected || 0, language)}
+              subtitle={`${isEn ? 'Expected:' : 'প্রত্যাশিত:'} ${formatCurrency(fin?.expected || 0, language)}`}
               icon={RiCheckboxCircleLine}
               iconColor="text-accent-700"
               iconBgColor="bg-accent-50"
               valueClassName="text-accent-700"
               badge={{
-                text: `${fin?.collectionRate || 0}%`,
-                variant: (fin?.collectionRate || 0) >= 90 ? 'success' : 'info',
+                text: rate == null ? "—" : `${formatNumber(rate, language)}%`,
+                variant: (rate ?? 0) >= 90 ? 'success' : 'info',
               }}
               href="/payments"
             />
             <StatCard
               title={isEn ? 'Total Expenses' : 'মোট খরচাপাতি'}
-              value={formatCurrency(fin?.totalExpenses || 0, language)}
+              value={formatCurrency(fin?.expenses || 0, language)}
               subtitle={isEn ? 'Electricity, repairs & maintenance' : 'বিদ্যুৎ, মেরামত ও পরিচালনা'}
               icon={RiWallet3Line}
               iconColor="text-text-error-primary"
@@ -196,14 +205,14 @@ export default function ReportsPage() {
               href="/expenses"
             />
             <StatCard
-              title={isEn ? 'Net Operating Income' : 'নীট লাভ / আয়'}
+              title={isEn ? 'Net collection' : 'নিট আদায়'}
               value={formatCurrency(netIncome, language)}
-              subtitle={isEn ? 'Revenue minus operating costs' : 'মোট আদায় থেকে খরচ বাদ'}
+              subtitle={isEn ? 'Collections minus recorded expenses' : 'মোট আদায় থেকে খরচ বাদ'}
               icon={RiLineChartLine}
               iconColor={netIncome >= 0 ? 'text-accent-700' : 'text-text-error-primary'}
               iconBgColor={netIncome >= 0 ? 'bg-accent-50' : 'bg-status-danger-subtle'}
               badge={netIncome >= 0 ? {
-                text: isEn ? 'Profitable' : 'লাভজনক',
+                text: isEn ? 'Non-negative' : 'ঘাটতি নেই',
                 variant: 'success',
               } : {
                 text: isEn ? 'Deficit' : 'ঘাটতি',
@@ -212,29 +221,31 @@ export default function ReportsPage() {
             />
             <StatCard
               title={isEn ? 'Outstanding Due' : 'মোট বকেয়া'}
-              value={formatCurrency(fin?.outstandingRent || 0, language)}
-              subtitle={`${fin?.collectionRate || 0}% ${t.collectionRate}`}
+              value={formatCurrency(fin?.outstanding || 0, language)}
+              subtitle={`${rate == null ? "—" : formatNumber(rate, language) + "%"} ${t.collectionRate}`}
               icon={RiErrorWarningLine}
-              iconColor={fin?.outstandingRent ? 'text-text-error-primary' : 'text-accent-700'}
-              iconBgColor={fin?.outstandingRent ? 'bg-status-danger-subtle' : 'bg-accent-50'}
-              valueClassName={fin?.outstandingRent ? 'text-text-error-primary' : undefined}
-              badge={fin?.outstandingRent ? {
+              iconColor={fin?.outstanding ? 'text-text-error-primary' : 'text-accent-700'}
+              iconBgColor={fin?.outstanding ? 'bg-status-danger-subtle' : 'bg-accent-50'}
+              valueClassName={fin?.outstanding ? 'text-text-error-primary' : undefined}
+              badge={!report?.counts.totalRents ? undefined : fin?.outstanding ? {
                 text: isEn ? 'Uncollected' : 'বকেয়া রয়েছে',
                 variant: 'danger',
               } : {
                 text: isEn ? 'Cleared' : 'পরিশোধিত',
                 variant: 'success',
               }}
-              href="/rents?status=OVERDUE"
+              href="/rents"
             />
           </>
         )}
       </div>
 
+      <LandlordInsights year={selectedYear} month={selectedMonth} propertyId={selectedPropertyId || undefined} />
+
       {/* Breakdown Details */}
       {report && (
-        <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-          <Card className="rounded-3xl border border-border-button-default bg-background-primary-default">
+        <div className="grid grid-cols-1 gap-6">
+          <Card id="report-breakdown" className="rounded-3xl border border-border-button-default bg-background-primary-default scroll-mt-4">
             <CardHeader>
               <CardTitle className="text-base flex items-center gap-2 text-text-primary">
                 <RiPieChartLine className="w-5 h-5 text-accent-700" />
@@ -243,46 +254,25 @@ export default function ReportsPage() {
             </CardHeader>
             <CardContent className="space-y-3 text-sm">
               <div className="flex justify-between items-center p-3 rounded-lg bg-accent-50 text-accent-800 font-medium">
-                <span>{isEn ? 'Fully Paid Units' : 'সম্পূর্ণ পরিশোধিত ফ্ল্যাট'}:</span>
-                <span className="font-bold">{report.rentsByStatus?.paid ?? '-'}</span>
+                <span>{isEn ? 'Fully paid invoices' : 'সম্পূর্ণ পরিশোধিত বিল'}:</span>
+                <span className="font-bold">{formatNumber(report.counts.paidCount, language)}</span>
               </div>
               <div className="flex justify-between items-center p-3 rounded-lg bg-status-warning-subtle text-status-warning-foreground font-medium">
-                <span>{isEn ? 'Partial Paid Units' : 'আংশিক পরিশোধিত ফ্ল্যাট'}:</span>
-                <span className="font-bold">{report.rentsByStatus?.partial ?? '-'}</span>
+                <span>{isEn ? 'Partially paid invoices' : 'আংশিক পরিশোধিত বিল'}:</span>
+                <span className="font-bold">{formatNumber(report.counts.partialCount, language)}</span>
               </div>
               <div className="flex justify-between items-center p-3 rounded-lg bg-background-secondary-default text-text-primary font-medium">
-                <span>{isEn ? 'Pending Units' : 'অপেক্ষমান ফ্ল্যাট'}:</span>
-                <span className="font-bold">{report.rentsByStatus?.pending ?? '-'}</span>
+                <span>{isEn ? 'Pending invoices' : 'অপেক্ষমান বিল'}:</span>
+                <span className="font-bold">{formatNumber(report.counts.pendingCount, language)}</span>
               </div>
               <div className="flex justify-between items-center p-3 rounded-lg bg-status-danger-subtle text-text-error-primary font-medium">
-                <span>{isEn ? 'Overdue Units' : 'মেয়াদোত্তীর্ণ ফ্ল্যাট'}:</span>
-                <span className="font-bold">{report.rentsByStatus?.overdue ?? '-'}</span>
+                <span>{isEn ? 'Overdue invoices' : 'মেয়াদোত্তীর্ণ বিল'}:</span>
+                <span className="font-bold">{formatNumber(report.counts.overdueCount, language)}</span>
               </div>
             </CardContent>
           </Card>
 
-          <Card className="rounded-3xl border border-border-button-default bg-background-primary-default">
-            <CardHeader>
-              <CardTitle className="text-base flex items-center gap-2 text-text-primary">
-                <RiBuildingLine className="w-5 h-5 text-accent-700" />
-                {isEn ? 'Property Portfolio Stats' : 'বাড়ি ও ফ্ল্যাটের তথ্য'}
-              </CardTitle>
-            </CardHeader>
-            <CardContent className="space-y-3 text-sm">
-              <div className="flex justify-between items-center p-3 rounded-lg bg-background-secondary-default">
-                <span className="text-text-secondary">{t.properties}:</span>
-                <span className="font-bold text-text-primary">{report.totalProperties}</span>
-              </div>
-              <div className="flex justify-between items-center p-3 rounded-lg bg-background-secondary-default">
-                <span className="text-text-secondary">{t.units}:</span>
-                <span className="font-bold text-text-primary">{report.totalUnits}</span>
-              </div>
-              <div className="flex justify-between items-center p-3 rounded-lg bg-background-secondary-default">
-                <span className="text-text-secondary">{t.tenants}:</span>
-                <span className="font-bold text-text-primary">{report.totalTenants}</span>
-              </div>
-            </CardContent>
-          </Card>
+
         </div>
       )}
     </div>

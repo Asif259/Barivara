@@ -350,27 +350,54 @@ export interface DashboardOverview {
 }
 
 // Reports
+export interface MonthlyReportFinancial {
+  expected: number;
+  collected: number;
+  outstanding: number;
+  overdue: number;
+  expenses: number;
+  netCollection: number;
+  collectionRate: number | null;
+}
+
+export interface MonthlyReportCounts {
+  totalRents: number;
+  paidCount: number;
+  partialCount: number;
+  pendingCount: number;
+  overdueCount: number;
+}
+
 export interface MonthlyReport {
   year: number;
   month: number;
-  propertyId?: string;
-  totalProperties: number;
-  totalUnits: number;
-  totalTenants: number;
-  financialSummary: {
-    expectedRent: number;
-    collectedRent: number;
-    outstandingRent: number;
-    totalExpenses: number;
-    netIncome: number;
-    collectionRate: number;
+  propertyId: string;
+  financial: MonthlyReportFinancial;
+  counts: MonthlyReportCounts;
+}
+
+export interface LandlordInsights {
+  year: number;
+  month: number;
+  propertyId: string | null;
+  generatedAt: string;
+  summary: Record<'bn' | 'en', string>;
+  financial: MonthlyReportFinancial;
+  counts: MonthlyReportCounts;
+  previous: {
+    year: number;
+    month: number;
+    financial: MonthlyReportFinancial;
+    counts: MonthlyReportCounts;
   };
-  rentsByStatus: {
-    paid: number;
-    partial: number;
-    pending: number;
-    overdue: number;
-  };
+  findings: {
+    id: string;
+    title: Record<'bn' | 'en', string>;
+    detail: Record<'bn' | 'en', string>;
+    source: 'rents' | 'expenses' | 'reports';
+  }[];
+  source: 'standard' | 'ai';
+  aiAvailable: boolean;
 }
 
 // ─── File Upload / Media ──────────────────────────────────────────────────────

@@ -1,6 +1,8 @@
 import {
   Controller,
   Get,
+  Post,
+  Body,
   Param,
   Query,
   Res,
@@ -9,6 +11,8 @@ import {
 } from '@nestjs/common';
 import { ApiTags, ApiOperation, ApiResponse, ApiBearerAuth } from '@nestjs/swagger';
 import { Response } from 'express';
+import { Throttle } from '@nestjs/throttler';
+import { LandlordInsightsService } from './landlord-insights.service';
 import { ReportsService } from './reports.service';
 import { JwtAuthGuard } from '../common/guards/jwt-auth.guard';
 import { CurrentUser, CurrentUserPayload } from '../common/decorators/current-user.decorator';
@@ -20,7 +24,10 @@ import { MonthlyReportQueryDto } from './dto/monthly-report-query.dto';
 @UseGuards(JwtAuthGuard)
 @Controller('reports')
 export class ReportsController {
-  constructor(private readonly reportsService: ReportsService) {}
+  constructor(
+    private readonly reportsService: ReportsService,
+    private readonly insights: LandlordInsightsService,
+  ) {}
 
   @Get('monthly')
   @ApiOperation({ summary: 'মাসিক সমন্বিত প্রতিবেদন দেখুন (আয়, ব্যয়, বকেয়া)' })
@@ -35,6 +42,19 @@ export class ReportsController {
       query.month,
       query.propertyId,
     );
+  }
+
+  @Get('monthly/insights')
+  @ApiOperation({ summary: 'Bilingual landlord financial insights' })
+  getInsights(@CurrentUser() user: CurrentUserPayload, @Query() query: MonthlyReportQueryDto) {
+    return this.insights.get(user.id, query);
+  }
+
+  @Post('monthly/insights')
+  @Throttle({ default: { ttl: 60000, limit: 5 } })
+  @ApiOperation({ summary: 'AI-assisted prioritization of financial insights' })
+  prioritizeInsights(@CurrentUser() user: CurrentUserPayload, @Body() query: MonthlyReportQueryDto) {
+    return this.insights.get(user.id, query, true);
   }
 
   @Get('monthly/export')

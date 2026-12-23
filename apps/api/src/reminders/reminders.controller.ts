@@ -9,6 +9,7 @@ import {
   UseGuards,
   ParseUUIDPipe,
 } from '@nestjs/common';
+import { Throttle } from '@nestjs/throttler';
 import { ApiTags, ApiOperation, ApiResponse, ApiBearerAuth } from '@nestjs/swagger';
 import { RemindersService } from './reminders.service';
 import {
@@ -23,12 +24,46 @@ import {
   StandardErrorResponseDto,
 } from '../common/dto/api-response.dto';
 
+import { ReminderAutomationService } from './reminder-automation.service';
+import { ReminderDraftService } from './reminder-draft.service';
+import { GenerateReminderDraftDto, PreviewReminderDto, ReminderScheduleDto } from './dto/reminder-automation.dto';
+
 @ApiTags('Reminders')
 @ApiBearerAuth()
 @UseGuards(JwtAuthGuard)
 @Controller('reminders')
 export class RemindersController {
-  constructor(private readonly remindersService: RemindersService) {}
+  constructor(
+    private readonly remindersService: RemindersService,
+    private readonly automation: ReminderAutomationService,
+    private readonly drafts: ReminderDraftService,
+  ) {}
+
+  @Get('automation')
+  async getSchedule(@CurrentUser() user: CurrentUserPayload) {
+    return this.automation.get(user.id);
+  }
+
+  @Patch('automation')
+  async updateSchedule(@CurrentUser() user: CurrentUserPayload, @Body() dto: ReminderScheduleDto) {
+    return this.automation.update(user.id, dto);
+  }
+
+  @Post('automation/drafts')
+  @Throttle({ default: { ttl: 60000, limit: 10 } })
+  async generateDraft(@Body() dto: GenerateReminderDraftDto) {
+    return this.drafts.generate(dto.tone);
+  }
+
+  @Post('automation/preview')
+  async preview(@CurrentUser() user: CurrentUserPayload, @Body() dto: PreviewReminderDto) {
+    return this.automation.preview(user.id, dto);
+  }
+
+  @Get('automation/history')
+  async history(@CurrentUser() user: CurrentUserPayload) {
+    return this.automation.history(user.id);
+  }
 
   @Post()
   @ApiOperation({ summary: 'নতুন রিমাইন্ডার তৈরি করুন' })

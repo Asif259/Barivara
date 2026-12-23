@@ -33,5 +33,10 @@ export class GenerateMonthlyRentDto {
   @IsOptional()
   @IsBoolean()
   includeCurrentMonthNewTenants?: boolean = false;
+
+  @ApiPropertyOptional({ default: false, description: 'Generate only the selected billing month' })
+  @IsOptional()
+  @IsBoolean()
+  periodOnly?: boolean;
 }
 

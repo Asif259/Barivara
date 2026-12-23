@@ -115,25 +115,16 @@ export class RemindersService {
 
   async findAll(userId: string, query: ReminderQueryDto) {
     const where: any = {
-      tenant: {
-        OR: [
-          {
-            agreements: {
-              some: {
-                unit: {
-                  property: {
-                    ownerId: userId,
-                  },
-                },
-              },
-            },
-          },
-          {
-            createdById: userId,
-            agreements: { none: {} },
-          },
-        ],
-      },
+      OR: [
+        { automationOwnerId: userId },
+        { automationKey: null, monthlyRent: { agreement: { unit: { property: { ownerId: userId } } } } },
+        { automationKey: null, monthlyRentId: null, tenant: {
+          OR: [
+            { agreements: { some: { unit: { property: { ownerId: userId } } } } },
+            { createdById: userId, agreements: { none: {} } },
+          ],
+        } },
+      ],
     };
 
     if (query.tenantId) {
@@ -240,7 +231,9 @@ export class RemindersService {
     const isTenantAgreementOwner = (reminder.tenant?.agreements?.length ?? 0) > 0;
     const isTenantCreator = (reminder.tenant as any)?.createdById === userId;
 
-    if (!isRentOwner && !isTenantAgreementOwner && !isTenantCreator) {
+    const allowed = reminder.automationKey ? reminder.automationOwnerId === userId
+      : reminder.monthlyRentId ? isRentOwner : isRentOwner || isTenantAgreementOwner || isTenantCreator;
+    if (!allowed) {
       throw new ForbiddenException({
         errorCode: ErrorCode.AUTH_FORBIDDEN,
         message: 'এই রিমাইন্ডারে আপনার অ্যাক্সেস নেই।',
@@ -254,7 +247,8 @@ export class RemindersService {
   }
 
   async update(userId: string, id: string, dto: UpdateReminderDto) {
-    await this.findOne(userId, id);
+    const { data } = await this.findOne(userId, id);
+    if (data.automationKey) throw new ConflictException('Automated reminders have an immutable delivery history.');
 
     const updated = await this.prisma.reminder.update({
       where: { id },
@@ -274,7 +268,8 @@ export class RemindersService {
   }
 
   async send(userId: string, id: string) {
-    await this.findOne(userId, id);
+    const { data } = await this.findOne(userId, id);
+    if (data.automationKey) throw new ConflictException('Automated reminders have an immutable delivery history.');
 
     const updated = await this.prisma.reminder.update({
       where: { id },

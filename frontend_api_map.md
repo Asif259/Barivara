@@ -51,7 +51,11 @@ Assigning tenants to units.
 
 ## Rent Management (Required)
 Managing invoices/bills for rent.
-├── `POST /api/v1/monthly-rents/generate` (Required: Monthly bulk generation action)
+├── `POST /api/v1/monthly-rents/preview` (Read-only manual invoice preview)
+├── `POST /api/v1/monthly-rents/generate` (Monthly bulk generation action)
+├── `GET /api/v1/monthly-rents/billing-schedule` (Owner schedule)
+├── `PATCH /api/v1/monthly-rents/billing-schedule` (Save schedule)
+├── `POST /api/v1/monthly-rents/billing-schedule/preview` (Next cycle preview)
 ├── `GET /api/v1/monthly-rents` (Required: Rent list/invoice list page)
 ├── `POST /api/v1/monthly-rents` (Optional: Add a manual, custom rent bill)
 ├── `GET /api/v1/monthly-rents/:id` (Required: Rent invoice detail view)
@@ -74,9 +78,20 @@ Tracking property costs.
 ## Reports (Optional)
 Analytics and financial summaries.
 ├── `GET /api/v1/reports/monthly` (Required for Reports view)
+├── `GET /api/v1/reports/monthly/insights` (Bilingual standard summary and prior-period comparison)
+├── `POST /api/v1/reports/monthly/insights` (Optional AI prioritization with standard fallback)
 ├── `GET /api/v1/reports/properties/:propertyId/financial` (Required for deep dive)
 └── `GET /api/v1/reports/monthly/export` (Required for "Download CSV" button)
 
 ## Settings / System (Optional)
 ├── `GET /api/v1/audit-logs` (Optional: Activity log page)
 └── `GET /api/v1/health` (Optional: System status indicator)
+
+
+### Rents → Payment reminders
+
+- `GET /api/v1/reminders/automation` loads preferences, approved recipients and service availability.
+- `PATCH /api/v1/reminders/automation` accepts `{enabled, offsets, hour, channel, language, bn, en, approvedRecipients}`. Recipient keys are returned by GET.
+- `POST /api/v1/reminders/automation/drafts` accepts `{tone: "friendly" | "formal"}` and returns `{bn, en, source}` with source `ai` or `template`.
+- `POST /api/v1/reminders/automation/preview` accepts `{monthlyRentId, bn, en}` and generates both complete messages for an eligible owner-scoped invoice.
+- `GET /api/v1/reminders/automation/history` returns the most recent 50 automated reminder entries with status and message.

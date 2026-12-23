@@ -61,6 +61,22 @@ export class EmailService {
     }
   }
 
+  get remindersAvailable(): boolean {
+    return this.transporter !== null;
+  }
+
+  async sendRentReminder(to: string, subject: string, text: string): Promise<boolean> {
+    if (!this.transporter) return false;
+    const from = this.configService.get<string>('SMTP_FROM') || this.configService.get<string>('smtp.from');
+    try {
+      const result = await this.transporter.sendMail({ from, to: { address: to, name: '' }, subject, text });
+      return result.accepted.length === 1 && result.rejected.length === 0;
+    } catch {
+      this.logger.warn('Rent reminder email delivery failed or could not be confirmed.');
+      return false;
+    }
+  }
+
   async sendPasswordResetOtp(options: SendOtpEmailOptions): Promise<boolean> {
     const { to, name, otp, expiresInMinutes = 5 } = options;
     const smtpUser =

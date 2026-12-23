@@ -1,6 +1,7 @@
 import { Injectable, NotFoundException, ForbiddenException } from '@nestjs/common';
 import { PrismaService } from '../prisma/prisma.service';
-import { DateUtil } from '../common/utils/date.util';
+import { DateUtil, TIMEZONE_DHAKA } from '../common/utils/date.util';
+import { fromZonedTime } from 'date-fns-tz';
 import { DecimalUtil } from '../common/utils/decimal.util';
 import { Decimal } from 'decimal.js';
 import { Prisma, RentStatus } from '@prisma/client';
@@ -26,6 +27,8 @@ export class ReportsService {
     yearParam?: number,
     monthParam?: number,
     propertyId?: string,
+    db: Prisma.TransactionClient = this.prisma,
+    now = new Date(),
   ) {
     const nowDhaka = DateUtil.nowInDhaka();
     const year = yearParam || nowDhaka.getFullYear();
@@ -43,11 +46,14 @@ export class ReportsService {
     };
 
     // Monthly rents
-    const monthlyRents = await this.prisma.monthlyRent.findMany({
+    const monthlyRents = await db.monthlyRent.findMany({
       where: {
         agreement: {
+          deletedAt: null,
+          tenant: { deletedAt: null },
           unit: unitWhere,
         },
+        status: { not: RentStatus.CANCELLED },
         year,
         month,
       },
@@ -67,18 +73,23 @@ export class ReportsService {
     });
 
     // Expenses for this month and property
-    const { startDate, endDate } = DateUtil.getMonthDateRange(year, month);
+    const first = (y: number, m: number) => fromZonedTime(
+      `${y}-${String(m).padStart(2, '0')}-01T00:00:00`,
+      TIMEZONE_DHAKA,
+    );
+    const startDate = first(year, month);
+    const nextMonth = first(month === 12 ? year + 1 : year, month === 12 ? 1 : month + 1);
 
     const expenseWhere: Prisma.ExpenseWhereInput = {
       property: propertyWhere,
       deletedAt: null,
       expenseDate: {
         gte: startDate,
-        lte: endDate,
+        lt: nextMonth,
       },
     };
 
-    const expensesList = await this.prisma.expense.findMany({
+    const expensesList = await db.expense.findMany({
       where: expenseWhere,
     });
     
@@ -89,6 +100,8 @@ export class ReportsService {
 
     let expected = new Decimal(0);
     let collected = new Decimal(0);
+    let outstanding = new Decimal(0);
+    let overdue = new Decimal(0);
 
     let paidCount = 0;
     let partialCount = 0;
@@ -98,6 +111,14 @@ export class ReportsService {
     for (const rent of monthlyRents) {
       expected = expected.plus(DecimalUtil.toDecimal(rent.totalAmount));
       collected = collected.plus(DecimalUtil.toDecimal(rent.paidAmount));
+
+      const remaining = DecimalUtil.toDecimal(rent.remainingAmount);
+      outstanding = outstanding.plus(remaining);
+      if (remaining.gt(0) && rent.dueDate < now) {
+        overdueCount++;
+        overdue = overdue.plus(remaining);
+        continue;
+      }
 
       switch (rent.status) {
         case RentStatus.PAID:
@@ -110,12 +131,13 @@ export class ReportsService {
           pendingCount++;
           break;
         case RentStatus.OVERDUE:
-          overdueCount++;
+          // A corrected due date can make a previously overdue invoice current again.
+          if (rent.paidAmount.gt(0)) partialCount++;
+          else pendingCount++;
           break;
       }
     }
 
-    const outstanding = expected.minus(collected);
     const totalExpenses = totalExpense;
     const netCollection = collected.minus(totalExpenses);
 
@@ -126,11 +148,15 @@ export class ReportsService {
         month,
         propertyId: propertyId || 'ALL',
         financial: {
-          expected: expected.toNumber(),
-          collected: collected.toNumber(),
-          outstanding: (outstanding.isNegative() ? new Decimal(0) : outstanding).toNumber(),
-          expenses: totalExpenses.toNumber(),
-          netCollection: netCollection.toNumber(),
+          expected,
+          collected,
+          outstanding,
+          overdue,
+          expenses: totalExpenses,
+          netCollection,
+          collectionRate: expected.gt(0)
+            ? collected.div(expected).mul(100).toDecimalPlaces(2)
+            : null,
         },
         counts: {
           totalRents: monthlyRents.length,

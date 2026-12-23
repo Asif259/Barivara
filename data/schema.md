@@ -34,6 +34,10 @@ Stores registered landlords and property managers who authenticate and own prope
 | `passwordHash` | `String` | Yes | - | Argon2 password hash |
 | `role` | `Role` (Enum) | Yes | `OWNER` | User permission role (`OWNER`, `MANAGER`, `STAFF`) |
 | `isActive` | `Boolean` | Yes | `true` | Account active flag |
+| `autoBillingEnabled` | `Boolean` | Yes | `false` | Owner opts into monthly billing |
+| `autoBillingDay` | `Int` | Yes | `1` | Dhaka calendar day (1–28, database check) |
+| `autoBillingPreviousMonth` | `Boolean` | Yes | `true` | Bill previous month instead of current month |
+| `autoBillingLastRunMonth` | `Int` | No | `null` | Last completed schedule cycle (YYYYMM), claimed transactionally |
 | `signatureFileId`| `String (UUID)`| No | `null` | Reference to owner signature in `media` table |
 | `createdAt` | `DateTime` | Yes | `now()` | Record creation timestamp |
 | `updatedAt` | `DateTime` | Yes | - | Record update timestamp |
@@ -282,6 +286,10 @@ Records property-level maintenance, utility, and administrative expenditures.
 
 ---
 
+### Owner reminder preferences
+
+The `users` table stores `remindersEnabled` (false), `reminderOffsets` (-3, 0, 3), `reminderHour` (9), `reminderLanguage` (bn), `reminderDelivery` (IN_APP), `reminderEmailRecipients` (empty list of approved tenant ID/address pairs), and optional `reminderDraftBn` / `reminderDraftEn` wording.
+
 ### Reminder (`reminders`)
 
 **Purpose:**
@@ -300,6 +308,10 @@ Tracks due-date reminders, payment receipts, and custom notifications for tenant
 | `status` | `ReminderStatus`| Yes| `PENDING` | Delivery status |
 | `channel` | `ReminderChannel`| Yes| `IN_APP` | Transmission channel |
 | `message` | `String` | Yes | - | Notification text message |
+| `automationKey` | `String` | No | null | Unique invoice ID and due-date offset for automated records |
+| `automationOwnerId` | `String (UUID)` | No | null | Owner of automated delivery history |
+| `deliveryClaimedAt` | `DateTime` | No | null | Durable delivery claim timestamp |
+| `deliveryError` | `String` | No | null | Delivery failure or uncertainty code |
 | `createdAt` | `DateTime` | Yes | `now()` | Record creation timestamp |
 | `updatedAt` | `DateTime` | Yes | - | Record update timestamp |
 
@@ -307,7 +319,7 @@ Tracks due-date reminders, payment receipts, and custom notifications for tenant
 - **Foreign Keys**:
   - `monthlyRentId` $\to$ `monthly_rents.id` (`onDelete: SetNull`)
   - `tenantId` $\to$ `tenants.id` (`onDelete: Cascade`)
-- **Indexes**: `@@index([scheduledAt, status])`
+- **Indexes**: `@@index([scheduledAt, status])`, unique `automationKey`, and `@@index([automationOwnerId, scheduledAt])`. `automationOwnerId` references `users.id` with cascade deletion.
 - **Enums**:
   - `ReminderType`: `UPCOMING_DUE`, `DUE_TODAY`, `OVERDUE`, `PAYMENT_CONFIRMATION`, `CUSTOM`
   - `ReminderChannel`: `IN_APP`, `PUSH`, `EMAIL`, `SMS`, `WHATSAPP`
