@@ -6,11 +6,11 @@
 
 ## Current Implementation Status
 
-**No background jobs were found in the current implementation.**
+**Optional overdue-rent reconciliation, monthly billing and payment reminder timers run inside the API.**
 
 The BariVara backend (`apps/api`) does not use message queues (such as Bull, BullMQ, RabbitMQ, Celery, or AWS SQS), asynchronous queue workers, detached background threads, or decoupled event consumers.
 
-All business operations, external service dispatches, and database mutations execute **synchronously** within the standard HTTP request/response lifecycle.
+Each timer runs at startup and every 15 minutes when enabled. Overdue reconciliation performs an idempotent status update. Monthly billing claims each enabled owner’s due calendar cycle and writes invoices and audit records in one transaction. Payment reminders claim each invoice/offset once, then deliver to the landlord’s in-app history or to approved email recipients via SMTP. Unconfirmed SMTP attempts are recorded for review. AI draft generation and landlord insight prioritization run on demand in HTTP requests. See [scheduled tasks](scheduled-tasks.md).
 
 ---
 

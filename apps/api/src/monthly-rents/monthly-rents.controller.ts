@@ -10,6 +10,8 @@ import {
   ParseUUIDPipe,
 } from '@nestjs/common';
 import { ApiTags, ApiOperation, ApiResponse, ApiBearerAuth } from '@nestjs/swagger';
+import { BillingScheduleService } from './billing-schedule.service';
+import { BillingScheduleDto } from './dto/billing-schedule.dto';
 import { MonthlyRentsService } from './monthly-rents.service';
 import {
   CreateMonthlyRentDto,
@@ -29,7 +31,34 @@ import {
 @UseGuards(JwtAuthGuard)
 @Controller('monthly-rents')
 export class MonthlyRentsController {
-  constructor(private readonly monthlyRentsService: MonthlyRentsService) {}
+  constructor(
+    private readonly monthlyRentsService: MonthlyRentsService,
+    private readonly billingSchedule: BillingScheduleService,
+  ) {}
+
+  @Post('preview')
+  @ApiOperation({ summary: 'Preview rent invoices without creating them' })
+  preview(@CurrentUser() user: CurrentUserPayload, @Body() dto: GenerateMonthlyRentDto) {
+    return this.monthlyRentsService.preview(user.id, dto);
+  }
+
+  @Get('billing-schedule')
+  @ApiOperation({ summary: 'Get owner billing schedule' })
+  getBillingSchedule(@CurrentUser() user: CurrentUserPayload) {
+    return this.billingSchedule.get(user.id);
+  }
+
+  @Patch('billing-schedule')
+  @ApiOperation({ summary: 'Update owner billing schedule' })
+  updateBillingSchedule(@CurrentUser() user: CurrentUserPayload, @Body() dto: BillingScheduleDto) {
+    return this.billingSchedule.update(user.id, dto);
+  }
+
+  @Post('billing-schedule/preview')
+  @ApiOperation({ summary: 'Preview next scheduled billing cycle' })
+  previewBillingSchedule(@CurrentUser() user: CurrentUserPayload, @Body() dto: BillingScheduleDto) {
+    return this.billingSchedule.preview(user.id, dto);
+  }
 
   @Post('generate')
   @ApiOperation({ summary: 'নির্দিষ্ট মাস ও সালের জন্য স্বয়ংক্রিয় ভাড়া জেনারেট করুন' })

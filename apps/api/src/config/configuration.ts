@@ -24,6 +24,16 @@ export default () => ({
   })(),
   frontendUrl: process.env.FRONTEND_URL || 'http://localhost:3000',
   mobileAppScheme: process.env.MOBILE_APP_SCHEME || 'barivara',
+  automation: {
+    remindersEnabled: process.env.RENT_REMINDER_AUTOMATION_ENABLED === 'true',
+    monthlyBillingEnabled: process.env.RENT_MONTHLY_AUTOMATION_ENABLED === 'true',
+    overdueRentsEnabled: process.env.RENT_OVERDUE_AUTOMATION_ENABLED === 'true',
+  },
+  openai: {
+    apiKey: process.env.OPENAI_API_KEY,
+    reminderModel: process.env.OPENAI_REMINDER_MODEL || 'gpt-4.1-mini',
+    insightsModel: process.env.OPENAI_INSIGHTS_MODEL || 'gpt-4.1-mini',
+  },
   redis: {
     url: process.env.REDIS_URL || undefined,
   },

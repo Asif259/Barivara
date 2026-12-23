@@ -1,3 +1,4 @@
+import { overdueRentWhere } from '../common/utils/overdue-rents.util';
 import {
   Injectable,
   NotFoundException,
@@ -25,6 +26,50 @@ export class MonthlyRentsService {
   constructor(private readonly prisma: PrismaService) {}
 
   async generate(userId: string, dto: GenerateMonthlyRentDto) {
+    const result = await this.prisma.$transaction((tx) =>
+      this.generateInTransaction(tx, userId, dto),
+    );
+
+    return {
+      message: dto.periodOnly
+        ? `${dto.month}/${dto.year} মাসের ভাড়ার হিসাব সফলভাবে তৈরি হয়েছে`
+        : `${dto.month}/${dto.year} পর্যন্ত বকেয়া ও চলতি সকল ভাড়ার হিসাব সফলভাবে তৈরি হয়েছে`,
+      data: result,
+    };
+  }
+
+  async preview(userId: string, dto: GenerateMonthlyRentDto) {
+    const plan = await this.buildGenerationPlan(this.prisma, userId, dto);
+    const agreements = new Map(plan.agreements.map((entry) => [entry.id, entry]));
+    const invoices = plan.rentsToCreate.map((rent) => {
+      const agreement = agreements.get(rent.agreementId);
+      return {
+        ...rent,
+        propertyName: agreement?.unit.property.name,
+        unitNumber: agreement?.unit.unitNumber,
+      };
+    });
+    const total = invoices.reduce(
+      (sum, rent) => sum.plus(DecimalUtil.toDecimal(rent.totalAmount as Prisma.Decimal)),
+      DecimalUtil.toDecimal(0),
+    );
+
+    return {
+      year: dto.year,
+      month: dto.month,
+      periodOnly: !!dto.periodOnly,
+      invoiceCount: invoices.length,
+      existingCount: plan.existingCount,
+      totalAmount: new Prisma.Decimal(total.toString()),
+      invoices,
+    };
+  }
+
+  private async buildGenerationPlan(
+    client: Prisma.TransactionClient,
+    userId: string,
+    dto: GenerateMonthlyRentDto,
+  ) {
     const agreementWhere: Prisma.RentalAgreementWhereInput = {
       status: AgreementStatus.ACTIVE,
       deletedAt: null,
@@ -52,7 +97,7 @@ export class MonthlyRentsService {
       };
     }
 
-    const activeAgreements = await this.prisma.rentalAgreement.findMany({
+    const activeAgreements = await client.rentalAgreement.findMany({
       where: agreementWhere,
       select: {
         id: true,
@@ -63,6 +108,7 @@ export class MonthlyRentsService {
         dueDay: true,
         startDate: true,
         endDate: true,
+        unit: { select: { unitNumber: true, property: { select: { name: true } } } },
       },
     });
 
@@ -71,12 +117,14 @@ export class MonthlyRentsService {
     const allAgreementIds: string[] = [];
 
     for (const agreement of activeAgreements) {
-      const periods = DateUtil.getEligibleRentPeriods(
-        agreement.startDate,
-        agreement.endDate,
-        dto.year,
-        dto.month,
-      );
+      const periods = dto.periodOnly
+        ? this.getSinglePeriod(agreement.startDate, agreement.endDate, dto)
+        : DateUtil.getEligibleRentPeriods(
+            agreement.startDate,
+            agreement.endDate,
+            dto.year,
+            dto.month,
+          );
       if (periods.length > 0) {
         agreementPeriodsMap.set(agreement.id, periods);
         allAgreementIds.push(agreement.id);
@@ -86,13 +134,15 @@ export class MonthlyRentsService {
     // 2. Fetch all existing rent invoices for these agreements up to target (dto.year, dto.month)
     const existingRents = allAgreementIds.length === 0
       ? []
-      : await this.prisma.monthlyRent.findMany({
+      : await client.monthlyRent.findMany({
           where: {
             agreementId: { in: allAgreementIds },
-            OR: [
-              { year: { lt: dto.year } },
-              { year: dto.year, month: { lte: dto.month } },
-            ],
+            ...(dto.periodOnly
+              ? { year: dto.year, month: dto.month }
+              : { OR: [
+                  { year: { lt: dto.year } },
+                  { year: dto.year, month: { lte: dto.month } },
+                ] }),
           },
           select: {
             agreementId: true,
@@ -107,6 +157,7 @@ export class MonthlyRentsService {
 
     // 3. Assemble missing rent records to create
     const rentsToCreate: Prisma.MonthlyRentCreateManyInput[] = [];
+    let existingCount = 0;
 
     for (const agreement of activeAgreements) {
       const periods = agreementPeriodsMap.get(agreement.id) || [];
@@ -151,49 +202,61 @@ export class MonthlyRentsService {
           });
 
           existingKeySet.add(key);
+        } else {
+          existingCount++;
         }
       }
     }
 
-    const result = await this.prisma.$transaction(async (tx) => {
-      const created = rentsToCreate.length === 0
-        ? { count: 0 }
-        : await tx.monthlyRent.createMany({
-            data: rentsToCreate,
-            skipDuplicates: true,
-          });
-      const generatedCount = created.count;
-      const skippedCount = rentsToCreate.length - generatedCount;
+    return { rentsToCreate, existingCount, agreements: activeAgreements };
+  }
 
-      await tx.auditLog.create({
-        data: {
-          userId,
-          action: AuditAction.RENT_GENERATED,
-          entityType: 'MonthlyRent',
-          metadata: {
-            year: dto.year,
-            month: dto.month,
-            propertyId: dto.propertyId || 'ALL',
-            includeCurrentMonthNewTenants: !!dto.includeCurrentMonthNewTenants,
-            generatedCount,
-            rentsToCreateCount: rentsToCreate.length,
-            totalAgreementsProcessed: activeAgreements.length,
-          },
+  private getSinglePeriod(startDate: Date, endDate: Date | null, dto: GenerateMonthlyRentDto) {
+    const period = dto.year * 100 + dto.month;
+    const start = Number(DateUtil.formatDhaka(startDate, 'yyyyMM'));
+    const end = endDate ? Number(DateUtil.formatDhaka(endDate, 'yyyyMM')) : Infinity;
+    return start <= period && period <= end ? [{ year: dto.year, month: dto.month }] : [];
+  }
+
+  async generateInTransaction(
+    tx: Prisma.TransactionClient,
+    userId: string,
+    dto: GenerateMonthlyRentDto,
+    source: 'manual' | 'scheduled' = 'manual',
+  ) {
+    const { rentsToCreate, existingCount, agreements } =
+      await this.buildGenerationPlan(tx, userId, dto);
+    const created = rentsToCreate.length === 0
+      ? { count: 0 }
+      : await tx.monthlyRent.createMany({ data: rentsToCreate, skipDuplicates: true });
+
+    await tx.auditLog.create({
+      data: {
+        userId,
+        action: AuditAction.RENT_GENERATED,
+        entityType: 'MonthlyRent',
+        metadata: {
+          year: dto.year,
+          month: dto.month,
+          propertyId: dto.propertyId || 'ALL',
+          includeCurrentMonthNewTenants: !!dto.includeCurrentMonthNewTenants,
+          source,
+          periodOnly: !!dto.periodOnly,
+          generatedCount: created.count,
+          existingCount,
+          rentsToCreateCount: rentsToCreate.length,
+          totalAgreementsProcessed: agreements.length,
         },
-      });
-
-      return { generatedCount, skippedCount };
+      },
     });
 
     return {
-      message: `${dto.month}/${dto.year} পর্যন্ত বকেয়া ও চলতি সকল ভাড়ার হিসাব সফলভাবে তৈরি হয়েছে`,
-      data: {
-        year: dto.year,
-        month: dto.month,
-        generatedCount: result.generatedCount,
-        skippedCount: result.skippedCount,
-        totalAgreementsProcessed: activeAgreements.length,
-      },
+      year: dto.year,
+      month: dto.month,
+      generatedCount: created.count,
+      skippedCount: rentsToCreate.length - created.count,
+      existingCount,
+      totalAgreementsProcessed: agreements.length,
     };
   }
 
@@ -678,23 +741,10 @@ include: {
    * Lazy refresh: marks all PENDING and PARTIAL rents that have passed their due date as OVERDUE.
    * Must check both PENDING and PARTIAL to avoid missed partial-payment overdue cases.
    */
-  private async refreshOverdueStatuses(userId: string) {
-    await this.prisma.monthlyRent.updateMany({
-      where: {
-        agreement: {
-          unit: {
-            property: {
-              ownerId: userId,
-            },
-          },
-        },
-        status: { in: [RentStatus.PENDING, RentStatus.PARTIAL] },
-        dueDate: { lt: new Date() },
-        remainingAmount: { gt: 0 },
-      },
-      data: {
-        status: RentStatus.OVERDUE,
-      },
+  async refreshOverdueStatuses(userId: string, cutoff = new Date()) {
+    return this.prisma.monthlyRent.updateMany({
+      where: overdueRentWhere(userId, cutoff),
+      data: { status: RentStatus.OVERDUE },
     });
   }
 }

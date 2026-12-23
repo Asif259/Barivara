@@ -71,3 +71,14 @@ Recommended repository setup after the workflow is pushed:
 5. Confirm both provider dashboards report the promoted commit as deployed and verify `/api/v1/health` plus the web sign-in flow. If a provider's branch watcher does not react to the workflow token push, trigger redeploy from that provider dashboard and investigate its integration.
 
 Until the variable and hosting branches are configured, CI runs normally and production promotion is skipped. The workflow verifies migration history against a disposable database. Apply pending production migrations through the existing controlled release procedure before promoting a release that requires them. Phase 1 includes the additive tenant image migration `20261223060000_add_tenant_image_columns`. Roll forward with a tested fix or use the hosting provider's previous deployment recovery mechanism if a release fails.
+
+For Phase 2 monthly billing, apply migration `20261223090000_add_monthly_billing_preferences` before deploying the API. Set `RENT_MONTHLY_AUTOMATION_ENABLED=true` in the Hostinger API environment when ready to run scheduled invoices. Each owner then enables billing in Rents → Billing schedule. See [scheduled tasks](../workflows/scheduled-tasks.md) for the timing and retry rules.
+
+
+### Payment reminder automation
+
+Deploy migration `20261223100000_add_payment_reminder_automation` before the updated API. On Hostinger, set `RENT_REMINDER_AUTOMATION_ENABLED=true` to start the scheduler. Existing SMTP configuration supports email delivery. Owners opt in through Rents → Payment reminders and approve individual tenant email addresses. Optionally set the API-only `OPENAI_API_KEY` and `OPENAI_REMINDER_MODEL` (default `gpt-4.1-mini`) for AI wording. Never include the key in Vercel client variables. With no AI key, templates are available. Integration tests disable timers, SMTP and external AI and exercise delivery with a mocked transport and a disposable PostgreSQL database.
+
+### Landlord summaries and financial insights
+
+The Reports page displays bilingual standard insights automatically. To enable optional AI prioritization, set `OPENAI_API_KEY` on the Hostinger API and optionally `OPENAI_INSIGHTS_MODEL` (default `gpt-4.1-mini`). The existing reminder key can be shared. Do not expose the key to the web client. AI receives generic finding codes only; amounts and bilingual explanations are rendered by BariVara. There is no additional migration or background timer for summaries. Integration and unit tests cover standard summaries, owner isolation and mocked AI ranking and fallback.

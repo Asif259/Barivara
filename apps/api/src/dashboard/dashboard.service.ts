@@ -1,3 +1,4 @@
+import { overdueRentWhere } from '../common/utils/overdue-rents.util';
 import { Injectable } from '@nestjs/common';
 import { PrismaService } from '../prisma/prisma.service';
 import { DateUtil } from '../common/utils/date.util';
@@ -90,24 +91,8 @@ export class DashboardService {
    */
   private async refreshOverdueStatuses(userId: string): Promise<void> {
     await this.prisma.monthlyRent.updateMany({
-      where: {
-        agreement: {
-          deletedAt: null,
-          unit: {
-            deletedAt: null,
-            property: {
-              ownerId: userId,
-              deletedAt: null,
-            },
-          },
-        },
-        status: { in: [RentStatus.PENDING, RentStatus.PARTIAL] },
-        dueDate: { lt: new Date() },
-        remainingAmount: { gt: 0 },
-      },
-      data: {
-        status: RentStatus.OVERDUE,
-      },
+      where: overdueRentWhere(userId, new Date()),
+      data: { status: RentStatus.OVERDUE },
     });
   }
 

@@ -2,6 +2,7 @@ import { plainToInstance } from 'class-transformer';
 import {
   IsEnum,
   IsInt,
+  IsIn,
   IsNotEmpty,
   IsOptional,
   IsString,
@@ -138,6 +139,30 @@ export class EnvironmentVariables {
   @IsOptional()
   @IsString()
   LOG_LEVEL: string;
+
+  @IsOptional()
+  @IsIn(['true', 'false'])
+  RENT_OVERDUE_AUTOMATION_ENABLED?: string;
+
+  @IsOptional()
+  @IsIn(['true', 'false'])
+  RENT_MONTHLY_AUTOMATION_ENABLED?: string;
+
+  @IsOptional()
+  @IsIn(['true', 'false'])
+  RENT_REMINDER_AUTOMATION_ENABLED?: string;
+
+  @IsOptional()
+  @IsString()
+  OPENAI_API_KEY?: string;
+
+  @IsOptional()
+  @IsString()
+  OPENAI_REMINDER_MODEL?: string;
+
+  @IsOptional()
+  @IsString()
+  OPENAI_INSIGHTS_MODEL?: string;
 }
 
 export function validate(config: Record<string, unknown>): EnvironmentVariables {

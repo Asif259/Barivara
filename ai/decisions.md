@@ -115,19 +115,17 @@
 
 ---
 
-## Decision 6: Lazy Overdue Status Evaluation Instead of Background Cron Daemon
+## Decision 6: On-demand and optional scheduled overdue reconciliation
 
-- **Decision**: Calculate and update overdue rent statuses dynamically on demand during queries (`refreshOverdueStatuses`) rather than running a background `@Cron` daemon.
-- **Why it appears to have been made**: Hostinger Managed Node.js and similar container/serverless environments may sleep, restart, or scale across instances. Running persistent background cron workers inside the web process adds complexity and potential duplicate job execution.
-- **Current implementation**: 
-  - Whenever `findOutstanding` or related rent list endpoints are queried, `refreshOverdueStatuses(userId)` scans past-due pending rents for that owner and updates them to `OVERDUE` in a single query.
+- **Decision**: Preserve owner-scoped, on-demand rent status reconciliation and add an opt-in timer in the API process.
+- **Reasoning**: The conditional status update is idempotent across instances. Startup reconciliation catches up after service restarts, and existing read paths continue to refresh balances while the timer is disabled or the service is sleeping.
+- **Current implementation**: Both the dashboard and monthly rent service use the same eligibility filter. The scheduler processes active owners in batches at startup and every 15 minutes when `RENT_OVERDUE_AUTOMATION_ENABLED=true`.
+- **Trade-offs**: Scheduled execution requires an active API process. Failures are retried during a subsequent run. Billing generation and external reminder delivery require their own concurrency and delivery controls.
 - **Files/components affected**:
+  - `apps/api/src/monthly-rents/overdue-rent.scheduler.ts`
   - `apps/api/src/monthly-rents/monthly-rents.service.ts`
-- **Known trade-offs**: 
-  - Rents are only marked `OVERDUE` in the database when an API query runs; status is not updated in real-time at midnight if no one opens the app.
-- **Evidence/source in project**: 
-  - `src/monthly-rents/monthly-rents.service.ts` (lines 398, 480-520).
-- **Reasoning status**: Inferred from codebase architecture (absence of `@nestjs/schedule` and explicit `refreshOverdueStatuses` calls).
+  - `apps/api/src/common/utils/overdue-rents.util.ts`
+- **Reasoning status**: Verified by unit and disposable PostgreSQL integration tests.
 
 ---
 
@@ -153,3 +151,23 @@
 - **Implementation**: `apps/api/src/auth/auth.service.ts`, `apps/api/prisma/schema.prisma`, and migration `20261024170000_add_password_reset_tokens_and_token_version`.
 - Password reset, password change, and logout update `User.tokenVersion` to invalidate existing sessions. OTPs and temporary reset tokens have five-minute expiry; incorrect OTP attempts are limited to five.
 - **Trade-off**: Persistent reset records support independent API instances and require periodic expiry cleanup.
+
+## Decision 7: Owner-controlled monthly billing
+
+- Manual and scheduled billing share the invoice calculation and eligibility plan. Preview reads the plan without mutations.
+- Manual generation defaults to historical backfill. Scheduled billing selects one billing month, using the owner's current/previous month preference and the Dhaka calendar.
+- Keep the per-owner cycle marker on the user record. The scheduler claims the cycle, inserts missing invoices using the existing unique constraint, and logs the result in a single transaction.
+- Both the API environment flag and the owner setting default to disabled. The timer retries failed cycles on its next check within the same calendar month.
+
+
+### Payment reminder automation
+
+- Store owner schedule preferences and reviewed bilingual wording on the owner record. A tenant email approval binds the tenant ID to the exact saved email.
+- Use the existing Reminder model with an automation owner and a unique invoice/offset key, claimed transactionally before SMTP submission. SMTP acceptance is recorded as SENT; ambiguous attempts become FAILED and require review because SMTP cannot guarantee idempotent replay.
+- Keep AI generation on demand. Only generic tone instructions leave the API, and deterministic invoice data is appended locally. Standard text is available without a model connection.
+
+### Landlord financial insights
+
+- Share the Decimal monthly report calculation and read current and prior billing periods in one repeatable-read snapshot. Exclude cancelled and soft-deleted records and use Dhaka calendar boundaries for expenses. Display collection rates only when invoices have a positive billed total.
+- Render bilingual summaries and findings using verified application data. Optional OpenAI prioritization receives only generic condition codes and returns a validated permutation of those codes. Provider failures fall back to the standard order.
+- Keep insights read-only and on demand with explicit AI initiation. The billing-period collection view includes payments applied as of the request time, while expenses are selected by calendar month.

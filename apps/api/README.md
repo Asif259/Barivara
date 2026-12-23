@@ -138,13 +138,18 @@ npm run test:watch
 | **Agreements** | `POST` | `/api/v1/rental-agreements` | Create rental agreement |
 | **Agreements** | `POST` | `/api/v1/rental-agreements/:id/end` | End agreement |
 | **Monthly Rent** | `POST` | `/api/v1/monthly-rents/generate` | Idempotent monthly rent generator |
+| | `POST` | `/api/v1/monthly-rents/preview` | Calculate missing invoices without creating them |
+| | `GET/PATCH` | `/api/v1/monthly-rents/billing-schedule` | Read or update owner billing preferences |
+| | `POST` | `/api/v1/monthly-rents/billing-schedule/preview` | Preview the next automatic billing period |
 | **Monthly Rent** | `GET` | `/api/v1/monthly-rents/outstanding` | Outstanding / overdue rent bills |
 | **Payments** | `POST` | `/api/v1/payments` | Record payment (transaction safe) |
 | **Payments** | `POST` | `/api/v1/payments/:id/reverse` | Reverse payment |
 | **Expenses** | `POST` | `/api/v1/expenses` | Add property expense |
 | **Reminders** | `POST` | `/api/v1/reminders` | Create reminder |
 | **Dashboard** | `GET` | `/api/v1/dashboard/overview` | Overall dashboard metrics |
-| **Reports** | `GET` | `/api/v1/reports/monthly` | Monthly income / expense report |
+| **Reports** | `GET` | `/api/v1/reports/monthly` | Monthly invoice collection and expense report |
+| **Reports** | `GET` | `/api/v1/reports/monthly/insights` | Bilingual financial insights and prior-period comparison |
+| **Reports** | `POST` | `/api/v1/reports/monthly/insights` | Optional AI prioritization of verified findings |
 | **Reports** | `GET` | `/api/v1/reports/monthly/export?format=csv` | Export monthly report to CSV |
 
 ---
@@ -155,3 +160,10 @@ Clients can send the language header or query parameter:
 - Header: `Accept-Language: bn` (default) $\to$ Messages in Bangla (বাংলা)
 - Header: `Accept-Language: en` $\to$ Messages in English
 - Query: `?lang=en` or `?lang=bn`
+
+
+### Payment reminders
+
+Set `RENT_REMINDER_AUTOMATION_ENABLED=true` to run the optional payment reminder timer. Owners configure schedules, languages, approved email recipients, and bilingual wording from the web app. Optionally configure `OPENAI_API_KEY` and `OPENAI_REMINDER_MODEL` for AI-assisted wording. See [scheduled tasks](../../workflows/scheduled-tasks.md) for eligibility, duplicate prevention, and delivery outcomes.
+
+Landlord insights accept `year`, `month`, and optional `propertyId`. Configure `OPENAI_API_KEY` and optionally `OPENAI_INSIGHTS_MODEL` for on-demand prioritization. Standard summaries are available without a key. See [scheduled tasks](../../workflows/scheduled-tasks.md) for the calculation and privacy rules.
