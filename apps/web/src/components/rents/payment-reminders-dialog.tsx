@@ -191,6 +191,7 @@ function ReminderForm({
       'Invoice or recipient eligibility changed',
       'বিল বা প্রাপকের যোগ্যতা পরিবর্তিত হয়েছে',
     ),
+    RENT_CANCELLED: tr('Rent invoice cancelled', 'ভাড়ার বিল বাতিল হয়েছে'),
   };
 
   return (

@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useState } from 'react';
+import React from 'react';
 import Link from 'next/link';
 import Image from 'next/image';
 import { usePathname, useRouter } from 'next/navigation';
@@ -27,22 +27,12 @@ export function Sidebar({
   onClose,
   isMobile = false,
   className,
-  isHovered: externalHovered,
-  isFocused: externalFocused,
-  onMouseEnter,
-  onMouseLeave,
-  onFocusCapture,
-  onBlurCapture,
+  expanded = false,
 }: {
   onClose?: () => void;
   isMobile?: boolean;
   className?: string;
-  isHovered?: boolean;
-  isFocused?: boolean;
-  onMouseEnter?: () => void;
-  onMouseLeave?: () => void;
-  onFocusCapture?: () => void;
-  onBlurCapture?: (e: React.FocusEvent<HTMLElement>) => void;
+  expanded?: boolean;
 }) {
   const pathname = usePathname();
   const router = useRouter();
@@ -50,14 +40,7 @@ export function Sidebar({
   const t = useTranslation(language);
   const { logout, user } = useAuthStore();
 
-  const [internalHovered, setInternalHovered] = useState(false);
-  const [internalFocused, setInternalFocused] = useState(false);
-
-  const isHovered = externalHovered !== undefined ? externalHovered : internalHovered;
-  const isFocused = externalFocused !== undefined ? externalFocused : internalFocused;
-
-  // Mobile mode is always fully expanded; desktop expands on hover or keyboard focus
-  const isExpanded = isMobile || isHovered || isFocused;
+  const isExpanded = isMobile || expanded;
 
   const navItems = [
     {
@@ -109,39 +92,13 @@ export function Sidebar({
 
   return (
     <aside
-      onMouseEnter={() => {
-        if (!isMobile) {
-          if (onMouseEnter) onMouseEnter();
-          else setInternalHovered(true);
-        }
-      }}
-      onMouseLeave={() => {
-        if (!isMobile) {
-          if (onMouseLeave) onMouseLeave();
-          else setInternalHovered(false);
-        }
-      }}
-      onFocusCapture={() => {
-        if (!isMobile) {
-          if (onFocusCapture) onFocusCapture();
-          else setInternalFocused(true);
-        }
-      }}
-      onBlurCapture={(e) => {
-        if (!isMobile) {
-          if (onBlurCapture) {
-            onBlurCapture(e);
-          } else if (!e.currentTarget.contains(e.relatedTarget)) {
-            setInternalFocused(false);
-          }
-        }
-      }}
+      id={isMobile ? undefined : "desktop-sidebar"}
       className={cx(
         'flex flex-col justify-between bg-background-primary-default text-text-primary select-none',
         isMobile
           ? 'relative h-full w-72 border-r border-separator-border'
           : cx(
-              'fixed left-0 top-0 bottom-0 h-screen z-40 border-r border-separator-border transition-[width] duration-200 ease-in-out',
+              'fixed left-0 top-0 bottom-0 h-screen z-40 border-r border-separator-border transition-[width] duration-200 ease-in-out motion-reduce:transition-none',
               isExpanded ? 'w-[250px]' : 'w-[68px]'
             ),
         className

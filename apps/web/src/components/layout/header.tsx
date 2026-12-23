@@ -4,6 +4,8 @@ import React from 'react';
 import { useRouter, usePathname } from 'next/navigation';
 import {
   RiMenuLine,
+  RiMenuFoldLine,
+  RiMenuUnfoldLine,
   RiGlobalLine,
   RiSettings4Line,
   RiLogoutBoxRLine,
@@ -23,9 +25,20 @@ import { useLanguageStore } from '@/stores/language-store';
 import { useAuthStore } from '@/stores/auth-store';
 import { useTranslation } from '@/lib/translations';
 
-export function Header({ onMenuClick }: { onMenuClick?: () => void }) {
+export function Header({
+  onMenuClick,
+  sidebarExpanded,
+  onSidebarToggle,
+}: {
+  onMenuClick?: () => void;
+  sidebarExpanded?: boolean;
+  onSidebarToggle?: () => void;
+}) {
   const { language, setLanguage } = useLanguageStore();
   const t = useTranslation(language);
+  const sidebarLabel = sidebarExpanded
+    ? (language === 'bn' ? 'সাইডবার সংকুচিত করুন' : 'Collapse sidebar')
+    : (language === 'bn' ? 'সাইডবার প্রসারিত করুন' : 'Expand sidebar');
   const { user, logout } = useAuthStore();
   const pathname = usePathname();
   const router = useRouter();
@@ -66,6 +79,17 @@ export function Header({ onMenuClick }: { onMenuClick?: () => void }) {
           aria-label="Toggle Navigation"
         >
           <RiMenuLine className="h-5 w-5" />
+        </button>
+        <button
+          type="button"
+          onClick={onSidebarToggle}
+          className="hidden md:flex h-10 w-10 shrink-0 items-center justify-center rounded-lg border border-border-button-default text-text-secondary hover:bg-background-secondary-hover hover:text-text-primary transition-colors cursor-pointer"
+          aria-label={sidebarLabel}
+          title={sidebarLabel}
+          aria-expanded={sidebarExpanded}
+          aria-controls="desktop-sidebar"
+        >
+          {sidebarExpanded ? <RiMenuFoldLine className="h-5 w-5" /> : <RiMenuUnfoldLine className="h-5 w-5" />}
         </button>
         <div className="hidden sm:block">
           <div className="flex items-center gap-2 text-caption-1-medium text-text-tertiary">

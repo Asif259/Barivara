@@ -11,7 +11,7 @@ import {
   ReminderQueryDto,
 } from './dto';
 import { ErrorCode } from '../common/constants/error-codes';
-import { ReminderStatus } from '@prisma/client';
+import { Prisma, ReminderStatus, RentStatus } from '@prisma/client';
 import { buildOrderBy } from '../common/utils/order-by.util';
 
 const REMINDER_SORT_FIELDS = ['scheduledAt', 'status', 'type', 'channel', 'createdAt'] as const;
@@ -41,8 +41,13 @@ export class RemindersService {
       });
     }
 
+    return this.prisma.$transaction((tx) => this.createReminder(tx, userId, dto));
+  }
+
+  private async createReminder(tx: Prisma.TransactionClient, userId: string, dto: CreateReminderDto) {
     if (dto.monthlyRentId) {
-      const rent = await this.prisma.monthlyRent.findUnique({
+      await tx.$queryRaw`SELECT id FROM monthly_rents WHERE id = ${dto.monthlyRentId} FOR UPDATE`;
+      const rent = await tx.monthlyRent.findUnique({
         where: { id: dto.monthlyRentId },
         include: {
           agreement: {
@@ -77,8 +82,12 @@ export class RemindersService {
         });
       }
 
+      if (rent.status === RentStatus.CANCELLED) {
+        throw new ConflictException({ errorCode: ErrorCode.INVALID_STATUS_TRANSITION });
+      }
+
       // Check deduplication for same pending reminder
-      const existing = await this.prisma.reminder.findFirst({
+      const existing = await tx.reminder.findFirst({
         where: {
           monthlyRentId: dto.monthlyRentId,
           type: dto.type,
@@ -95,7 +104,7 @@ export class RemindersService {
       }
     }
 
-    const reminder = await this.prisma.reminder.create({
+    const reminder = await tx.reminder.create({
       data: {
         tenantId: dto.tenantId,
         monthlyRentId: dto.monthlyRentId || null,
@@ -249,16 +258,12 @@ export class RemindersService {
   async update(userId: string, id: string, dto: UpdateReminderDto) {
     const { data } = await this.findOne(userId, id);
     if (data.automationKey) throw new ConflictException('Automated reminders have an immutable delivery history.');
-
-    const updated = await this.prisma.reminder.update({
-      where: { id },
-      data: {
-        ...(dto.status !== undefined && { status: dto.status }),
-        ...(dto.scheduledAt !== undefined && {
-          scheduledAt: new Date(dto.scheduledAt),
-        }),
-        ...(dto.message !== undefined && { message: dto.message }),
-      },
+    const updated = await this.updateManualReminder(id, data.monthlyRentId, {
+      ...(dto.status !== undefined && { status: dto.status }),
+      ...(dto.scheduledAt !== undefined && {
+        scheduledAt: new Date(dto.scheduledAt),
+      }),
+      ...(dto.message !== undefined && { message: dto.message }),
     });
 
     return {
@@ -270,18 +275,27 @@ export class RemindersService {
   async send(userId: string, id: string) {
     const { data } = await this.findOne(userId, id);
     if (data.automationKey) throw new ConflictException('Automated reminders have an immutable delivery history.');
-
-    const updated = await this.prisma.reminder.update({
-      where: { id },
-      data: {
-        status: ReminderStatus.SENT,
-        sentAt: new Date(),
-      },
+    const updated = await this.updateManualReminder(id, data.monthlyRentId, {
+      status: ReminderStatus.SENT,
+      sentAt: new Date(),
     });
 
     return {
       message: 'রিমাইন্ডার সফলভাবে পাঠানো হয়েছে',
       data: updated,
     };
+  }
+
+  private async updateManualReminder(id: string, monthlyRentId: string | null, data: Prisma.ReminderUpdateInput) {
+    return this.prisma.$transaction(async (tx) => {
+      if (monthlyRentId) {
+        await tx.$queryRaw`SELECT id FROM monthly_rents WHERE id = ${monthlyRentId} FOR UPDATE`;
+        const rent = await tx.monthlyRent.findUnique({ where: { id: monthlyRentId }, select: { status: true } });
+        if (rent?.status === RentStatus.CANCELLED) {
+          throw new ConflictException({ errorCode: ErrorCode.INVALID_STATUS_TRANSITION });
+        }
+      }
+      return tx.reminder.update({ where: { id }, data });
+    });
   }
 }

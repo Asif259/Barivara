@@ -12,6 +12,8 @@ describe('RemindersService - Security Tests', () => {
 
   beforeEach(() => {
     mockPrisma = {
+      $transaction: jest.fn((callback) => callback(mockPrisma)),
+      $queryRaw: jest.fn(),
       tenant: {
         findFirst: jest.fn(),
       },

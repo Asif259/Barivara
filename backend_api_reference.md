@@ -182,6 +182,7 @@
 ### List Monthly Rents
 * **Method:** `GET /api/v1/monthly-rents`
 * **Parameters:** `year`, `month`, `status`, `propertyId`, `tenantId`, `unitId`.
+* Cancelled invoices are excluded by default. Use `status=CANCELLED` to view the cancellation history.
 
 ### Outstanding Rent
 * **Method:** `GET /api/v1/monthly-rents/outstanding`
@@ -192,6 +193,12 @@
 
 ### Update Rent
 * **Method:** `PATCH /api/v1/monthly-rents/:id`
+
+### Delete Unpaid Rent
+* **Method:** `DELETE /api/v1/monthly-rents/:id`
+* Cancels an owner-scoped invoice with no payment history, preserving its audit record and agreement/month uniqueness. Repeated cancellation is idempotent.
+* Pending reminders are cancelled and the invoice is excluded from active billing, outstanding balances and reports.
+* Returns `409 RENT_HAS_PAYMENT_HISTORY` if any payment has been recorded, including a reversed payment. Cancelled invoices cannot be edited, recalculated or collected.
 
 ### Fields Explained:
 * `rent`: Base rent amount.

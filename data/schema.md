@@ -223,6 +223,8 @@ Represents a generated monthly rent invoice for an agreement covering a specific
 - **Indexes**: `@@index([agreementId])`, `@@index([status])`, `@@index([dueDate])`, `@@index([year, month])`
 - **Enums**: `RentStatus`: `PENDING`, `PARTIAL`, `PAID`, `OVERDUE`, `CANCELLED`
 
+An invoice deleted by its owner is marked `CANCELLED` only if it has no payment history. Its unique agreement/year/month slot and audit record are retained. Active ledgers and financial totals exclude cancelled invoices, and their pending reminders are cancelled. Generation skips the retained invoice to prevent accidental rebilling.
+
 ---
 
 ### Payment (`payments`)

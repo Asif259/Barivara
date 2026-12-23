@@ -239,14 +239,14 @@ export class TenantsService {
 
     // Calculate total outstanding balance via aggregate
     const outstandingAgg = await this.prisma.monthlyRent.aggregate({
-      where: { agreementId: { in: agreementIds } },
+      where: { agreementId: { in: agreementIds }, status: { not: 'CANCELLED' } },
       _sum: { remainingAmount: true },
     });
     const totalOutstanding = outstandingAgg._sum.remainingAmount?.toNumber() || 0;
 
     // Fetch latest 20 monthly rents
     const monthlyRents = await this.prisma.monthlyRent.findMany({
-      where: { agreementId: { in: agreementIds } },
+      where: { agreementId: { in: agreementIds }, status: { not: 'CANCELLED' } },
       orderBy: [{ year: 'desc' }, { month: 'desc' }],
       take: 20,
     });

@@ -19,10 +19,7 @@ export default function DashboardLayout({
   const hasHydrated = useAuthHydrated();
   const { language } = useLanguageStore();
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
-  const [isSidebarHovered, setIsSidebarHovered] = useState(false);
-  const [isSidebarFocused, setIsSidebarFocused] = useState(false);
-
-  const isSidebarExpanded = isSidebarHovered || isSidebarFocused;
+  const [isSidebarExpanded, setIsSidebarExpanded] = useState(false);
 
   useEffect(() => {
     // Only redirect once Zustand has finished rehydrating from localStorage.
@@ -43,20 +40,7 @@ export default function DashboardLayout({
   return (
     <DirectionProvider locale={language === 'bn' ? 'bn-BD' : 'en-US'}>
       <div className="flex h-screen overflow-hidden bg-background-full">
-        {/* Desktop Floating/Expanding Sidebar */}
-        <Sidebar
-          className="hidden md:flex"
-          isHovered={isSidebarHovered}
-          isFocused={isSidebarFocused}
-          onMouseEnter={() => setIsSidebarHovered(true)}
-          onMouseLeave={() => setIsSidebarHovered(false)}
-          onFocusCapture={() => setIsSidebarFocused(true)}
-          onBlurCapture={(e) => {
-            if (!e.currentTarget.contains(e.relatedTarget)) {
-              setIsSidebarFocused(false);
-            }
-          }}
-        />
+        <Sidebar className="hidden md:flex" expanded={isSidebarExpanded} />
 
         {/* Mobile Drawer */}
         {mobileMenuOpen && (
@@ -74,11 +58,15 @@ export default function DashboardLayout({
         {/* Main Content Area - receives margin-left matching sidebar expansion width */}
         <div
           className={cx(
-            'flex flex-1 flex-col overflow-hidden transition-[margin] duration-300 ease-in-out',
+            'flex flex-1 flex-col overflow-hidden transition-[margin] duration-200 ease-in-out motion-reduce:transition-none',
             isSidebarExpanded ? 'md:ml-[250px]' : 'md:ml-[68px]'
           )}
         >
-          <Header onMenuClick={() => setMobileMenuOpen(true)} />
+          <Header
+            onMenuClick={() => setMobileMenuOpen(true)}
+            sidebarExpanded={isSidebarExpanded}
+            onSidebarToggle={() => setIsSidebarExpanded((expanded) => !expanded)}
+          />
           <main className="flex-1 overflow-y-auto p-4 md:p-7">
             <div className="max-w-8xl">{children}</div>
           </main>

@@ -595,4 +595,83 @@ describe('BariVara Core Milestone Flow (e2e)', () => {
       .set('Authorization', `Bearer ${ownerToken}`).expect(400);
   });
 
+  it('17. Cancels only invoices without payment history and retains the audit record', async () => {
+    const original = await prisma.monthlyRent.findUniqueOrThrow({ where: { id: monthlyRentId } });
+    const makeInvoice = (invoiceMonth: number) => prisma.monthlyRent.create({
+      data: {
+        agreementId: original.agreementId, year: 2003, month: invoiceMonth,
+        rent: 100, totalAmount: 100, remainingAmount: 100, dueDate: new Date('2003-04-10'),
+      },
+    });
+    const invoice = await makeInvoice(1);
+    const endpoint = '/api/v1/monthly-rents';
+    const auth = { Authorization: `Bearer ${ownerToken}` };
+    const reminder = await prisma.reminder.create({
+      data: {
+        tenantId, monthlyRentId: invoice.id, type: 'OVERDUE',
+        scheduledAt: new Date(), message: 'Test reminder',
+      },
+    });
+    await request(app.getHttpServer()).delete(`${endpoint}/${invoice.id}`)
+      .set('Authorization', `Bearer ${userBToken}`).expect(403);
+    await request(app.getHttpServer()).delete(`${endpoint}/${invoice.id}`).set(auth).expect(200);
+    await request(app.getHttpServer()).delete(`${endpoint}/${invoice.id}`).set(auth).expect(200);
+    expect(await prisma.monthlyRent.findUnique({ where: { id: invoice.id } }))
+      .toMatchObject({ status: 'CANCELLED', totalAmount: invoice.totalAmount });
+    expect(await prisma.reminder.findUnique({ where: { id: reminder.id } }))
+      .toMatchObject({ status: 'CANCELLED' });
+    await request(app.getHttpServer()).post('/api/v1/reminders').set(auth)
+      .send({ tenantId, monthlyRentId: invoice.id, scheduledAt: new Date().toISOString(), message: 'Test reminder' }).expect(409);
+    await request(app.getHttpServer()).patch(`/api/v1/reminders/${reminder.id}`).set(auth)
+      .send({ status: 'PENDING' }).expect(409);
+    await request(app.getHttpServer()).post(`/api/v1/reminders/${reminder.id}/send`).set(auth).expect(409);
+    expect(await prisma.auditLog.count({ where: { entityId: invoice.id, action: 'DELETE' } })).toBe(1);
+    await request(app.getHttpServer()).get(endpoint + '?year=2003&month=1').set(auth).expect(200)
+      .expect(({ body }) => expect(body.data).toHaveLength(0));
+    await request(app.getHttpServer()).get(endpoint + '?year=2003&month=1&status=CANCELLED').set(auth).expect(200)
+      .expect(({ body }) => expect(body.data[0].id).toBe(invoice.id));
+    await request(app.getHttpServer()).get(endpoint + '/outstanding?year=2003&status=CANCELLED').set(auth).expect(200)
+      .expect(({ body }) => expect(body.data).toHaveLength(0));
+    await request(app.getHttpServer()).patch(`${endpoint}/${invoice.id}`).set(auth)
+      .send({ rent: 200 }).expect(409);
+    await request(app.getHttpServer()).post(`${endpoint}/${invoice.id}/calculate-status`).set(auth).expect(409);
+    await request(app.getHttpServer()).post('/api/v1/payments').set(auth)
+      .send({ monthlyRentId: invoice.id, amount: 50, paymentMethod: 'CASH' }).expect(400);
+    await request(app.getHttpServer()).get('/api/v1/reports/monthly?year=2003&month=1').set(auth).expect(200)
+      .expect(({ body }) => expect(body.data.financial.expected).toBe(0));
+    await request(app.getHttpServer()).delete(`${endpoint}/${monthlyRentId}`).set(auth).expect(409);
+
+    const nextDate = new Date(Date.UTC(year, month, 5));
+    const next = { year: nextDate.getUTCFullYear(), month: nextDate.getUTCMonth() + 1, periodOnly: true };
+    const scheduledInvoice = await prisma.monthlyRent.findUniqueOrThrow({
+      where: { agreementId_year_month: { agreementId: original.agreementId, year: next.year, month: next.month } },
+    });
+    await request(app.getHttpServer()).delete(`${endpoint}/${scheduledInvoice.id}`).set(auth).expect(200);
+    await request(app.getHttpServer()).post(`${endpoint}/preview`).set(auth).send(next).expect(201)
+      .expect(({ body }) => expect(body.data).toMatchObject({ invoiceCount: 0, existingCount: 1 }));
+    await request(app.getHttpServer()).post(`${endpoint}/generate`).set(auth).send(next).expect(201)
+      .expect(({ body }) => expect(body.data.generatedCount).toBe(0));
+
+    const reversed = await makeInvoice(2);
+    const payment = await request(app.getHttpServer()).post('/api/v1/payments').set(auth)
+      .send({ monthlyRentId: reversed.id, amount: 100, paymentMethod: 'CASH' }).expect(201);
+    await request(app.getHttpServer()).post(`/api/v1/payments/${payment.body.data.payment.id}/reverse`).set(auth)
+      .send({ reason: 'Test reversal' }).expect(201);
+    await request(app.getHttpServer()).delete(`${endpoint}/${reversed.id}`).set(auth).expect(409);
+
+    const competing = await makeInvoice(3);
+    const [deletion, collection] = await Promise.all([
+      request(app.getHttpServer()).delete(`${endpoint}/${competing.id}`).set(auth),
+      request(app.getHttpServer()).post('/api/v1/payments').set(auth)
+        .send({ monthlyRentId: competing.id, amount: 100, paymentMethod: 'CASH' }),
+    ]);
+    expect(Number(deletion.status === 200) + Number(collection.status === 201)).toBe(1);
+    const final = await prisma.monthlyRent.findUniqueOrThrow({
+      where: { id: competing.id }, include: { payments: true },
+    });
+    expect(final.status === 'CANCELLED' ? final.payments.length : Number(final.paidAmount)).toBe(
+      final.status === 'CANCELLED' ? 0 : 100,
+    );
+  });
+
 });

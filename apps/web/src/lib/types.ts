@@ -252,6 +252,7 @@ export interface MonthlyRent {
     unit?: Unit & { property?: Property };
   };
   payments?: Payment[];
+  _count?: { payments: number };
 }
 
 // Payment

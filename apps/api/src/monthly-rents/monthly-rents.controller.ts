@@ -4,6 +4,7 @@ import {
   Post,
   Body,
   Patch,
+  Delete,
   Param,
   Query,
   UseGuards,
@@ -123,6 +124,17 @@ export class MonthlyRentsController {
     @Body() updateDto: UpdateMonthlyRentDto,
   ) {
     return this.monthlyRentsService.update(user.id, id, updateDto);
+  }
+
+  @Delete(':id')
+  @ApiOperation({ summary: 'Cancel a rent invoice without payment history' })
+  @ApiResponse({ status: 200, type: StandardSuccessResponseDto })
+  @ApiResponse({ status: 409, type: StandardErrorResponseDto })
+  remove(
+    @CurrentUser() user: CurrentUserPayload,
+    @Param('id', ParseUUIDPipe) id: string,
+  ) {
+    return this.monthlyRentsService.remove(user.id, id);
   }
 
   @Post(':id/calculate-status')
