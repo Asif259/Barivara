@@ -381,9 +381,7 @@ export class MonthlyRentsService {
       where.month = query.month;
     }
 
-    if (query.status) {
-      where.status = query.status;
-    }
+    where.status = query.status ?? { not: RentStatus.CANCELLED };
 
     if (query.dueFrom || query.dueTo) {
       where.dueDate = {};
@@ -487,7 +485,7 @@ include: {
     if (query.overdueOnly) {
       where.status = RentStatus.OVERDUE;
     } else if (query.status) {
-      where.status = query.status;
+      where.AND = [{ status: query.status }];
     }
 
     const [total, rents] = await Promise.all([
@@ -598,7 +596,7 @@ include: {
 
     if (rent.status !== currentCalculatedStatus && rent.status !== RentStatus.CANCELLED) {
       const updated = await this.prisma.monthlyRent.update({
-        where: { id },
+        where: { id, status: rent.status, paidAmount: rent.paidAmount },
         data: { status: currentCalculatedStatus },
         include: {
           agreement: {
@@ -640,7 +638,13 @@ include: {
             orderBy: { paymentDate: 'desc' },
           },
         },
+      }).catch((error: unknown) => {
+        if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === 'P2025') {
+          return null;
+        }
+        throw error;
       });
+      if (!updated) return this.findOne(userId, id);
       return {
         message: 'মাসিক ভাড়ার বিস্তারিত',
         data: updated,
@@ -656,6 +660,7 @@ include: {
   async update(userId: string, id: string, dto: UpdateMonthlyRentDto) {
     const current = await this.findOne(userId, id);
     const data = current.data;
+    this.assertActive(data.status);
 
     const rent = dto.rent !== undefined ? dto.rent : data.rent;
     const serviceFee =
@@ -688,7 +693,7 @@ include: {
     );
 
     const updated = await this.prisma.monthlyRent.update({
-      where: { id },
+      where: { id, status: { not: RentStatus.CANCELLED } },
       data: {
         ...(dto.rent !== undefined && { rent: new Prisma.Decimal(dto.rent) }),
         ...(dto.serviceFee !== undefined && {
@@ -718,8 +723,66 @@ include: {
     };
   }
 
+  async remove(userId: string, id: string) {
+    const cancelled = await this.prisma.$transaction(async (tx) => {
+      // Serialize cancellation with the compare-and-swap in payment creation.
+      await tx.$queryRaw`SELECT id FROM monthly_rents WHERE id = ${id} FOR UPDATE`;
+      const rent = await tx.monthlyRent.findUnique({
+        where: { id },
+        include: {
+          agreement: { select: { unit: { select: { property: { select: { ownerId: true } } } } } },
+          _count: { select: { payments: true } },
+        },
+      });
+      if (!rent) {
+        throw new NotFoundException({ errorCode: ErrorCode.MONTHLY_RENT_NOT_FOUND });
+      }
+      if (rent.agreement.unit.property.ownerId !== userId) {
+        throw new ForbiddenException({ errorCode: ErrorCode.PROPERTY_ACCESS_DENIED });
+      }
+      if (rent.status === RentStatus.CANCELLED) {
+        return tx.monthlyRent.findUniqueOrThrow({ where: { id } });
+      }
+
+      if (
+        rent._count.payments > 0 || !rent.paidAmount.isZero() || rent.paidDate ||
+        rent.status === RentStatus.PAID || rent.status === RentStatus.PARTIAL
+      ) {
+        throw new ConflictException({ errorCode: ErrorCode.RENT_HAS_PAYMENT_HISTORY });
+      }
+
+      const updated = await tx.monthlyRent.update({
+        where: { id },
+        data: { status: RentStatus.CANCELLED },
+      });
+      await tx.reminder.updateMany({
+        where: { monthlyRentId: id, status: 'PENDING' },
+        data: { status: 'CANCELLED', deliveryError: 'RENT_CANCELLED' },
+      });
+      await tx.auditLog.create({
+        data: {
+          userId,
+          action: AuditAction.DELETE,
+          entityType: 'MonthlyRent',
+          entityId: id,
+          metadata: { previousStatus: rent.status, status: RentStatus.CANCELLED },
+        },
+      });
+      return updated;
+    });
+
+    return { message: 'মাসিক ভাড়ার বিল বাতিল করা হয়েছে', data: cancelled };
+  }
+
+  private assertActive(status: RentStatus) {
+    if (status === RentStatus.CANCELLED) {
+      throw new ConflictException({ errorCode: ErrorCode.INVALID_STATUS_TRANSITION });
+    }
+  }
+
   async recalculateStatus(userId: string, id: string) {
     const current = await this.findOne(userId, id);
+    this.assertActive(current.data.status);
     const calculated = RentCalculationUtil.calculateStatus(
       current.data.totalAmount,
       current.data.paidAmount,
@@ -727,7 +790,7 @@ include: {
     );
 
     const updated = await this.prisma.monthlyRent.update({
-      where: { id },
+      where: { id, status: { not: RentStatus.CANCELLED } },
       data: { status: calculated },
     });
 

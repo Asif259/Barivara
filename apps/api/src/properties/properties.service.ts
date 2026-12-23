@@ -174,6 +174,7 @@ export class PropertiesService {
       agreement: { unit: unitWhere, deletedAt: null },
       year: currentYear,
       month: currentMonth,
+      status: { not: 'CANCELLED' },
     };
 
     const [unitCounts, activeTenantGroups, rentTotals] = await Promise.all([

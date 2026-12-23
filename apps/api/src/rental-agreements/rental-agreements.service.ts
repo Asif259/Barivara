@@ -184,6 +184,7 @@ export class RentalAgreementsService {
           },
         },
         monthlyRents: {
+          where: { status: { not: RentStatus.CANCELLED } },
           orderBy: [{ year: 'desc' }, { month: 'desc' }],
           include: {
             payments: {

@@ -308,6 +308,12 @@ Frontend URL: `/rents` $\to$ `GenerateRentDialog`
 ### Success State
 New invoice records generated idempotently without duplicate billing.
 
+### Correcting a mistaken invoice
+1. Open Rents and select the invoice's month and year.
+2. Choose Delete on an unpaid invoice with no payment history, then confirm the tenant, period and amount.
+3. The invoice disappears from the active ledger and its outstanding balance and pending reminders are removed from active workflows. The Cancelled status filter displays the audit history.
+4. Any recorded payment, including a partial or reversed payment, prevents deletion. Billing generation skips cancelled invoices for the same agreement and month.
+
 ### Evidence
 - Frontend: `apps/web/src/components/rents/generate-rent-dialog.tsx`
 - Backend: `apps/api/src/monthly-rents/monthly-rents.service.ts` (lines 24-180)

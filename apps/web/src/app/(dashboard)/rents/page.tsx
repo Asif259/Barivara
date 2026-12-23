@@ -1,13 +1,15 @@
 'use client';
 
 import React, { useState } from 'react';
-import { useQuery } from '@tanstack/react-query';
-import { apiClient } from '@/lib/api';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
+import { apiClient, getApiErrorMessage } from '@/lib/api';
 import { useLanguageStore } from '@/stores/language-store';
 import { useTranslation } from '@/lib/translations';
 import { MonthlyRent, Property, ApiResponse, Payment } from '@/lib/types';
 import { formatCurrency, formatNumber, formatBnDate, getDefaultRentPeriod } from '@/lib/utils';
 import { PageHeader } from '@/components/ui/page-header';
+import { toast } from 'sonner';
+import { AlertDialog } from '@/components/base/modal/modal';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Card, CardContent } from '@/components/ui/card';
@@ -49,6 +51,7 @@ import { GenerateRentNoticesDialog } from '@/components/rents/generate-rent-noti
 import { TenantAvatar } from '@/components/ui/tenant-avatar';
 import {
   RiReceiptLine,
+  RiDeleteBinLine,
   RiCalendarScheduleLine,
   RiWallet3Line,
   RiSparklingLine,
@@ -59,10 +62,18 @@ import {
   RiPercentLine,
 } from '@remixicon/react';
 
+function canDeleteRent(rent: MonthlyRent) {
+  return (rent.status === 'PENDING' || rent.status === 'OVERDUE') &&
+    Number(rent.paidAmount) === 0 && !rent.paidDate &&
+    (rent._count?.payments ?? rent.payments?.length ?? 1) === 0;
+}
+
 export default function MonthlyRentsPage() {
   const { language } = useLanguageStore();
   const t = useTranslation(language);
   const isEn = language === 'en';
+  const queryClient = useQueryClient();
+  const [rentToDelete, setRentToDelete] = useState<MonthlyRent | null>(null);
 
   const defaultPeriod = getDefaultRentPeriod();
   const [selectedYear, setSelectedYear] = useState<number>(defaultPeriod.year);
@@ -109,6 +120,19 @@ export default function MonthlyRentsPage() {
       return res.data?.data || [];
     },
   });
+
+  const deleteRent = async () => {
+    if (!rentToDelete) return;
+    try {
+      await apiClient.delete(`/monthly-rents/${rentToDelete.id}`);
+      toast.success(isEn ? 'Rent invoice deleted' : 'ভাড়ার বিল মুছে ফেলা হয়েছে');
+      await queryClient.invalidateQueries();
+    } catch (error) {
+      toast.error(getApiErrorMessage(error, isEn ? 'Unable to delete rent invoice' : 'ভাড়ার বিল মুছে ফেলা যায়নি'));
+      await refetch();
+      throw error;
+    }
+  };
 
   const handleOpenPayment = (rent: MonthlyRent) => {
     setSelectedRent(rent);
@@ -161,9 +185,10 @@ export default function MonthlyRentsPage() {
   };
 
   // Aggregated tactical KPI stats
-  const totalBilled = rents?.reduce((acc, r) => acc + (Number(r.totalAmount) || 0), 0) || 0;
-  const totalCollected = rents?.reduce((acc, r) => acc + (Number(r.paidAmount) || 0), 0) || 0;
-  const totalDue = rents?.reduce((acc, r) => {
+  const activeRents = rents?.filter((rent) => rent.status !== 'CANCELLED');
+  const totalBilled = activeRents?.reduce((acc, r) => acc + (Number(r.totalAmount) || 0), 0) || 0;
+  const totalCollected = activeRents?.reduce((acc, r) => acc + (Number(r.paidAmount) || 0), 0) || 0;
+  const totalDue = activeRents?.reduce((acc, r) => {
     const due = Number(r.remainingAmount ?? ((Number(r.totalAmount) || 0) - (Number(r.paidAmount) || 0)));
     return acc + Math.max(0, due);
   }, 0) || 0;
@@ -219,7 +244,7 @@ export default function MonthlyRentsPage() {
           <StatCard
             title={isEn ? 'Total Invoiced' : 'মোট প্রস্তুতকৃত বিল'}
             value={formatCurrency(totalBilled, language)}
-            subtitle={`${formatNumber(rents?.length || 0, language)} ${isEn ? 'invoices generated' : 'টি বিল জেনারেট করা'}`}
+            subtitle={`${formatNumber(activeRents?.length || 0, language)} ${isEn ? 'invoices generated' : 'টি বিল জেনারেট করা'}`}
             icon={RiReceiptLine}
           />
           <StatCard
@@ -317,10 +342,11 @@ export default function MonthlyRentsPage() {
             onChange={(e) => setStatusFilter(e.target.value)}
             className="h-9 rounded-lg border border-border-button-default bg-background-primary-default px-3 text-xs font-semibold text-text-primary outline-none"
           >
-            <option value="">{t.all}</option>
+            <option value="">{isEn ? 'All active' : 'সকল সক্রিয় বিল'}</option>
             <option value="PENDING">{isEn ? 'Pending' : 'অপেক্ষমান (Pending)'}</option>
             <option value="PARTIAL">{isEn ? 'Partial' : 'আংশিক (Partial)'}</option>
             <option value="PAID">{isEn ? 'Paid' : 'পরিশোধিত (Paid)'}</option>
+            <option value="CANCELLED">{isEn ? 'Cancelled' : 'বাতিল'}</option>
             <option value="OVERDUE">{isEn ? 'Overdue' : 'মেয়াদোত্তীর্ণ (Overdue)'}</option>
           </select>
         </div>
@@ -456,6 +482,7 @@ export default function MonthlyRentsPage() {
                     </TableCell>
                     <TableCell align="right">
                       {(() => {
+                        if (rent.status === 'CANCELLED') return null;
                         const isPaid = rent.status === 'PAID' || (rent.remainingAmount <= 0 && rent.paidAmount > 0);
                         const isPartial = rent.status === 'PARTIAL' || (rent.paidAmount > 0 && rent.remainingAmount > 0);
 
@@ -507,6 +534,18 @@ export default function MonthlyRentsPage() {
                                 <RiFileList3Line className="w-4 h-4" />
                               </Button>
                             )}
+                            {canDeleteRent(rent) && (
+                              <Button
+                                size="sm"
+                                variant="ghost"
+                                onClick={() => setRentToDelete(rent)}
+                                title={isEn ? 'Delete rent invoice' : 'ভাড়ার বিল মুছুন'}
+                                aria-label={isEn ? 'Delete rent invoice' : 'ভাড়ার বিল মুছুন'}
+                                className="h-8 w-8 p-0 text-text-error-primary hover:bg-status-danger-subtle"
+                              >
+                                <RiDeleteBinLine className="h-4 w-4" />
+                              </Button>
+                            )}
                             {rent.status !== 'PAID' && rent.remainingAmount > 0 ? (
                               <Button
                                 size="sm"
@@ -545,6 +584,7 @@ export default function MonthlyRentsPage() {
                       : 'info';
 
               const statusLabel =
+                rent.status === 'CANCELLED' ? (isEn ? 'Cancelled' : 'বাতিল') :
                 rent.status === 'PAID'
                   ? (isEn ? 'Paid' : 'পরিশোধিত')
                   : rent.status === 'OVERDUE'
@@ -587,7 +627,7 @@ export default function MonthlyRentsPage() {
                     </>
                   }
                   action={
-                    rent.status !== 'PAID' && rent.remainingAmount > 0 ? (
+                    rent.status !== 'CANCELLED' && rent.status !== 'PAID' && rent.remainingAmount > 0 ? (
                       <Button
                         size="sm"
                         variant="default"
@@ -688,6 +728,7 @@ export default function MonthlyRentsPage() {
 
             <BottomSheetFooter>
               {(() => {
+                if (detailRent.status === 'CANCELLED') return null;
                 const isPaid = detailRent.status === 'PAID' || (detailRent.remainingAmount <= 0 && detailRent.paidAmount > 0);
                 const isPartial = detailRent.status === 'PARTIAL' || (detailRent.paidAmount > 0 && detailRent.remainingAmount > 0);
 
@@ -754,7 +795,17 @@ export default function MonthlyRentsPage() {
                   </Button>
                 );
               })()}
-              {detailRent.status !== 'PAID' && detailRent.remainingAmount > 0 && (
+              {canDeleteRent(detailRent) && (
+                <Button
+                  variant="outline"
+                  className="w-full sm:w-auto min-h-[44px] text-text-error-primary"
+                  onClick={() => { setRentToDelete(detailRent); setDetailRent(null); }}
+                >
+                  <RiDeleteBinLine className="h-4 w-4 mr-2" />
+                  {isEn ? 'Delete invoice' : 'বিল মুছুন'}
+                </Button>
+              )}
+              {detailRent.status !== 'CANCELLED' && detailRent.status !== 'PAID' && detailRent.remainingAmount > 0 && (
                 <Button
                   onClick={() => {
                     const r = detailRent;
@@ -784,7 +835,25 @@ export default function MonthlyRentsPage() {
         )}
       </BottomSheet>
 
-      <PaymentRemindersDialog open={remindersOpen} onOpenChange={setRemindersOpen} rents={rents ?? []} />
+      <AlertDialog
+        isOpen={!!rentToDelete}
+        onOpenChange={(open) => { if (!open) setRentToDelete(null); }}
+        title={isEn ? 'Delete rent invoice?' : 'ভাড়ার বিল মুছে ফেলবেন?'}
+        description={isEn
+          ? 'This invoice will be cancelled and excluded from collections and reports. It will remain in the cancellation history and will not be generated again for this period.'
+          : 'বিলটি বাতিল হয়ে আদায় ও প্রতিবেদন থেকে বাদ যাবে। বাতিলের ইতিহাসে থাকবে এবং এই মাসের জন্য পুনরায় তৈরি হবে না।'}
+        confirmLabel={isEn ? 'Delete invoice' : 'বিল মুছুন'}
+        cancelLabel={isEn ? 'Cancel' : 'ফিরে যান'}
+        onConfirm={deleteRent}
+      >
+        {rentToDelete && (
+          <p className="text-sm text-text-secondary">
+            {rentToDelete.agreement?.tenant?.name} · {new Date(rentToDelete.year, rentToDelete.month - 1).toLocaleString(isEn ? 'en-US' : 'bn-BD', { month: 'long', year: 'numeric' })} · {formatCurrency(rentToDelete.totalAmount, language)}
+          </p>
+        )}
+      </AlertDialog>
+
+      <PaymentRemindersDialog open={remindersOpen} onOpenChange={setRemindersOpen} rents={activeRents ?? []} />
       <BillingScheduleDialog open={scheduleDialogOpen} onOpenChange={setScheduleDialogOpen} />
 
       {/* Generate Rent Modal Dialog */}

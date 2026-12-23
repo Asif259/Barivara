@@ -187,6 +187,7 @@ export class ReportsService {
               include: { property: true },
             },
             monthlyRents: {
+              where: { status: { not: RentStatus.CANCELLED } },
               orderBy: [{ year: 'desc' }, { month: 'desc' }],
               include: {
                 payments: {
@@ -290,6 +291,7 @@ export class ReportsService {
     // DB aggregate for lifetime rent totals — avoids loading all rent rows into memory
     const rentTotals = await this.prisma.monthlyRent.aggregate({
       where: {
+        status: { not: RentStatus.CANCELLED },
         agreement: {
           unit: { propertyId, deletedAt: null },
         },

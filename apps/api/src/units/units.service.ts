@@ -204,6 +204,7 @@ export class UnitsService {
               },
             },
             monthlyRents: {
+              where: { status: { not: 'CANCELLED' } },
               orderBy: [{ year: 'desc' }, { month: 'desc' }],
               take: 3,
             },

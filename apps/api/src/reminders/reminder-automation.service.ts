@@ -291,6 +291,8 @@ export class ReminderAutomationService {
 
   private async deliver(ownerId: string, rentId: string, now: Date) {
     const claim = await this.prisma.$transaction(async (tx) => {
+      // Serialize reminder claims with invoice cancellation.
+      await tx.$queryRaw`SELECT id FROM monthly_rents WHERE id = ${rentId} FOR UPDATE`;
       // Read current preferences and outstanding amount immediately before claiming.
       const owner = await tx.user.findFirst({
         where: {

@@ -120,6 +120,7 @@ export class DashboardService {
       agreement: { unit: unitWhere },
       year,
       month,
+      status: { not: RentStatus.CANCELLED },
     };
 
     return { propertyWhere, unitWhere, rentWhere };
