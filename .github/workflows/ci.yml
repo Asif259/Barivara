@@ -33,6 +33,11 @@ jobs:
       - run: npm run check
       - run: npm run build:all
       - run: test -f apps/api/dist/src/main.js
+      - name: Verify Hostinger repository-root build
+        run: |
+          npm run build
+          test -f dist/src/main.js
+          node -e "require('@prisma/client'); require('@nestjs/core'); require('argon2')"
 
   integration:
     name: API integration (PostgreSQL)

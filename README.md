@@ -445,7 +445,7 @@ The NestJS backend (`apps/api`) runs via LiteSpeed Node.js (`lsnode.js`):
    - **Root Directory**: `/`
    - **Build Command**: `npm run build`
    - **Application Startup File**: `dist/src/main.js`
-   - **Node.js Version**: `20.x` or `22.x`
+   - **Node.js Version**: `24.x` (matches CI)
 2. Add all production environment variables from `apps/api/.env.example` into Hostinger's Environment Variables table.
 3. Trigger deployment. The root `npm run build` command installs dependencies with `--include=dev`, compiles the NestJS API, and copies compiled output to `dist/src/main.js`.
 
