@@ -38,7 +38,7 @@ Instead of maintaining a continuous background timer or cron scheduler (which ca
 - **Trade-off**:
   - **Advantage**: Zero scheduler infrastructure overhead; zero risk of cron jobs executing simultaneously across multiple server instances.
   - **Limitation**: Rent records remain in `PENDING` status past their due date until an owner opens the dashboard or queries outstanding bills.
-- **Evidence**: `barivara-api/src/monthly-rents/monthly-rents.service.ts` (lines 398 and 480-510).
+- **Evidence**: `apps/api/src/monthly-rents/monthly-rents.service.ts` (lines 398 and 480-510).
 
 ### 2. Manual Monthly Rent Billing Generation
 
@@ -47,7 +47,7 @@ Instead of maintaining a continuous background timer or cron scheduler (which ca
   - Rent generation is an intentional, user-initiated action. Landlords open the "ভাড়া তৈরি করুন" (Generate Rent) modal on `/rents` and trigger `POST /api/v1/monthly-rents/generate`.
   - The backend generates rent bills for the specified month, ensuring idempotency via the database unique constraint `@@unique([agreementId, year, month])`.
 - **Trigger**: Landlord clicks "Generate Rent" button in UI.
-- **Evidence**: `barivara-api/src/monthly-rents/monthly-rents.service.ts` (lines 24-180).
+- **Evidence**: `apps/api/src/monthly-rents/monthly-rents.service.ts` (lines 24-180).
 
 ### 3. Tenant Reminders Lifecycle
 
@@ -57,7 +57,7 @@ Instead of maintaining a continuous background timer or cron scheduler (which ca
   - However, **no automated scheduler exists** to poll or dispatch them in the background.
   - Reminders function as an on-demand in-app reminder list queried via `GET /api/v1/reminders`.
 - **Status**: Partially Implemented (Data model and CRUD endpoints exist, but automatic scheduler dispatch is absent).
-- **Evidence**: `barivara-api/src/reminders/reminders.service.ts`.
+- **Evidence**: `apps/api/src/reminders/reminders.service.ts`.
 
 ---
 

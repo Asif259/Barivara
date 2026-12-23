@@ -5,13 +5,20 @@ import { AppModule } from '../src/app.module';
 import { HttpExceptionFilter } from '../src/common/filters/http-exception.filter';
 import { TransformInterceptor } from '../src/common/interceptors/transform.interceptor';
 import { PrismaService } from '../src/prisma/prisma.service';
+import { DateUtil } from '../src/common/utils/date.util';
 
 describe('BariVara Core Milestone Flow (e2e)', () => {
-  // Remote Supabase connections can be slow — allow 30 s per test
+  // Allow time for the real PostgreSQL transactions in CI.
   jest.setTimeout(30000);
 
   let app: INestApplication;
   let prisma: PrismaService;
+
+  const now = DateUtil.nowInDhaka();
+  const year = now.getFullYear();
+  const month = now.getMonth() + 1;
+  const previousMonth = new Date(Date.UTC(year, month - 2, 1, 12));
+  const periodQuery = `year=${year}&month=${month}`;
 
   let ownerToken: string;
   let userBToken: string;
@@ -32,7 +39,7 @@ describe('BariVara Core Milestone Flow (e2e)', () => {
       new ValidationPipe({
         whitelist: true,
         transform: true,
-        forbidNonWhitelisted: false,
+        forbidNonWhitelisted: true,
       }),
     );
     app.useGlobalFilters(new HttpExceptionFilter());
@@ -53,7 +60,7 @@ describe('BariVara Core Milestone Flow (e2e)', () => {
     } catch {
       // Ignore cleanup error if db not available
     }
-    await app.close();
+    await app?.close();
   });
 
   it('1. GET /api/v1/health should return ok', async () => {
@@ -142,7 +149,6 @@ describe('BariVara Core Milestone Flow (e2e)', () => {
         name: 'Kamal Hossain',
         phone: '01899112233',
         email: 'kamal.test@example.com',
-        nid: '1234567890123',
         occupation: 'Software Engineer',
       })
       .expect(201);
@@ -165,7 +171,7 @@ describe('BariVara Core Milestone Flow (e2e)', () => {
         extraCharge: 500,
         dueDay: 5,
         securityDeposit: 40000,
-        startDate: '2026-09-01T00:00:00.000Z',
+        startDate: previousMonth.toISOString(),
       })
       .expect(201);
 
@@ -182,13 +188,13 @@ describe('BariVara Core Milestone Flow (e2e)', () => {
     expect(unitRes.body.data.status).toBe('OCCUPIED');
   });
 
-  it('7. POST /api/v1/monthly-rents/generate should generate September 2026 rent (৳25,500 total)', async () => {
+  it('7. POST /api/v1/monthly-rents/generate should generate current-month rent (৳25,500 total)', async () => {
     const res = await request(app.getHttpServer())
       .post('/api/v1/monthly-rents/generate')
       .set('Authorization', `Bearer ${ownerToken}`)
       .send({
-        year: 2026,
-        month: 9,
+        year,
+        month,
         propertyId,
       })
       .expect(201);
@@ -198,7 +204,7 @@ describe('BariVara Core Milestone Flow (e2e)', () => {
 
     // Retrieve generated monthly rent
     const listRes = await request(app.getHttpServer())
-      .get(`/api/v1/monthly-rents?propertyId=${propertyId}&year=2026&month=9`)
+      .get(`/api/v1/monthly-rents?propertyId=${propertyId}&${periodQuery}`)
       .set('Authorization', `Bearer ${ownerToken}`)
       .expect(200);
 
@@ -220,7 +226,7 @@ describe('BariVara Core Milestone Flow (e2e)', () => {
         monthlyRentId,
         amount: 20000,
         paymentMethod: 'CASH',
-        note: 'September partial rent',
+        note: 'Monthly partial rent',
       })
       .expect(201);
 
@@ -241,7 +247,7 @@ describe('BariVara Core Milestone Flow (e2e)', () => {
         amount: 5500,
         paymentMethod: 'BKASH',
         transactionId: 'BKASH-E2E-001',
-        note: 'September final payment',
+        note: 'Monthly final payment',
       })
       .expect(201);
 
@@ -257,7 +263,7 @@ describe('BariVara Core Milestone Flow (e2e)', () => {
 
   it('10. GET /api/v1/dashboard/overview should reflect collected ৳25,500 and 1 PAID unit', async () => {
     const res = await request(app.getHttpServer())
-      .get(`/api/v1/dashboard/overview?propertyId=${propertyId}&year=2026&month=9`)
+      .get(`/api/v1/dashboard/overview?propertyId=${propertyId}&${periodQuery}`)
       .set('Authorization', `Bearer ${ownerToken}`)
       .expect(200);
 
@@ -273,7 +279,7 @@ describe('BariVara Core Milestone Flow (e2e)', () => {
     const res = await request(app.getHttpServer())
       .post(`/api/v1/payments/${secondPaymentId}/reverse`)
       .set('Authorization', `Bearer ${ownerToken}`)
-      .expect(200);
+      .expect(201);
 
     expect(res.body.success).toBe(true);
     const monthlyRent = res.body.data.monthlyRent;

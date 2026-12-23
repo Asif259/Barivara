@@ -1,8 +1,8 @@
 # Project Current State & Architectural Snapshot
 
-> **Date of Snapshot**: October 2026  
+> **Date of Snapshot**: December 2026
 > **Repository**: BariVara (বাড়িভাড়া)  
-> **Scope**: Full-stack application (`barivara-api` + `barivara-web`)
+> **Scope**: Full-stack application (`apps/api` + `apps/web`)
 
 ---
 
@@ -14,8 +14,8 @@ BariVara is a bilingual (Bangla-first and English) property and rental managemen
 
 ## 2. Technology Stack
 
-### Backend (`barivara-api`)
-- **Runtime**: Node.js (v18.x - v22.x LTS)
+### Backend (`apps/api`)
+- **Runtime**: Node.js 24 in CI
 - **Framework**: NestJS v10.4.15 (Express platform)
 - **Language**: TypeScript v5.7.2
 - **Database ORM**: Prisma v5.22.0
@@ -24,14 +24,14 @@ BariVara is a bilingual (Bangla-first and English) property and rental managemen
 - **Authentication**: `@nestjs/jwt` v10.2.0, `@nestjs/passport` v10.0.3, `argon2` v0.41.1
 - **Validation**: `class-validator` v0.14.1, `class-transformer` v0.5.1
 - **Math & Money**: `decimal.js` v10.4.3
-- **Email Delivery**: `resend` v6.28.1
+- **Email Delivery**: Nodemailer via SMTP
 - **API Documentation**: `@nestjs/swagger` v7.4.2 (Swagger UI available at `/api/docs` in non-prod)
 - **Security**: `helmet` v7.2.0, `@nestjs/throttler` v5.2.0
 
-### Frontend (`barivara-web`)
-- **Framework**: Next.js v16.3.4 (App Router, Turbopack)
+### Frontend (`apps/web`)
+- **Framework**: Next.js v16 (App Router, Turbopack)
 - **Language**: TypeScript v5
-- **Styling**: Tailwind CSS v3, Radix UI primitives, Lucide React icons
+- **Styling**: Tailwind CSS v4, Radix UI primitives, Lucide React icons
 - **State Management**: Zustand v5 (`auth-store.ts`, `language-store.ts`)
 - **Data Fetching & Cache**: TanStack React Query v5
 - **HTTP Client**: Axios v1.7.9
@@ -46,17 +46,17 @@ BariVara is a bilingual (Bangla-first and English) property and rental managemen
 Barivara/
 ├── ai/                         # AI context & instructions documentation
 ├── data/                       # Data schema, relationships, and data-flow documentation
-├── barivara-api/               # NestJS Backend API
+├── apps/api/                   # NestJS Backend API
 │   ├── prisma/
-│   │   ├── migrations/         # 7 PostgreSQL migrations
-│   │   └── schema.prisma       # Prisma schema (11 models)
+│   │   ├── migrations/         # 10 PostgreSQL migrations
+│   │   └── schema.prisma       # Prisma schema (12 models)
 │   ├── src/
 │   │   ├── audit-logs/         # Financial & security event auditing
 │   │   ├── auth/               # Login, register, refresh, password recovery
 │   │   ├── common/             # Interceptors, filters, guards, decorators, utils
 │   │   ├── config/             # Config loader & env validation
 │   │   ├── dashboard/          # High-level aggregated statistics
-│   │   ├── email/              # Resend email notification service
+│   │   ├── email/              # SMTP email notification service
 │   │   ├── expenses/           # Property expense records
 │   │   ├── files/              # Supabase storage signed URL management
 │   │   ├── health/             # /api/v1/health check
@@ -73,7 +73,7 @@ Barivara/
 │   │   └── main.ts             # Application bootstrap & global pipes
 │   ├── package.json
 │   └── tsconfig.json
-├── barivara-web/               # Next.js Frontend Application
+├── apps/web/                   # Next.js Frontend Application
 │   ├── src/
 │   │   ├── app/
 │   │   │   ├── (auth)/         # Login, register, forgot-password, reset-password
@@ -157,19 +157,18 @@ Backend API (/api/v1/...)
 2. **Supabase Storage**:
    - Four buckets: `property-images` (public), `tenant-documents` (private), `payment-receipts` (private), `owner-signatures` (private).
    - Pre-signed upload and download URLs generated via `SUPABASE_SERVICE_ROLE_KEY`.
-3. **Resend Email API**:
+3. **Nodemailer SMTP**:
    - Delivers 6-digit password reset OTP emails with Bengali and English templates.
-   - Falls back to console logging when `RESEND_API_KEY` is omitted in development.
+   - Uses a development-only fallback for email logging when SMTP credentials are absent.
 4. **WhatsApp Web URL Dispatch**:
-   - Frontend utility `barivara-web/src/lib/whatsapp-receipt.ts` creates formatted Bangla rent receipts and dispatches them directly via `https://wa.me/{phone}?text={encodedReceipt}`.
+   - Frontend utility `apps/web/src/lib/whatsapp-receipt.ts` creates formatted Bangla rent receipts and dispatches them directly via `https://wa.me/{phone}?text={encodedReceipt}`.
 
 ---
 
 ## 7. Build, Run & Deployment Summary
 
 - **Local Execution**:
-  - Backend: `npm run start:dev` (runs on `http://localhost:3000` or `4000`)
-  - Frontend: `npm run dev -- -p 3001` (runs on `http://localhost:3001`)
+  - Root `npm run dev` starts the API (port 4000 with the example environment) and web (port 3000).
 - **Production Build**:
   - Backend: `prisma generate && nest build` $\to$ compiled entry point is `dist/src/main.js`.
   - Frontend: `next build` $\to$ compiled static and server routes via Next.js Turbopack.
@@ -177,3 +176,7 @@ Backend API (/api/v1/...)
   - Backend: Hostinger Managed Node.js Web App.
   - Frontend: Vercel.
   - Database & Storage: Supabase.
+
+## 8. Development automation
+
+Both apps are npm workspaces. The root knowledge graph is maintained with `npm run graph:refresh`; Graphify, lint, typecheck, unit tests, integration tests and builds run in GitHub Actions. See [the development workflow](../docs/development-workflow.md) for deployment promotion and local test setup.

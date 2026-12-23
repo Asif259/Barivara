@@ -33,3 +33,6 @@ pnpm-debug.log*
 Thumbs.db
 .idea/
 .vscode/
+
+# Generated Graphify knowledge graphs
+**/graphify-out/

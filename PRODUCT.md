@@ -40,8 +40,8 @@ The only property-tech SaaS built specifically for Bangladeshi tenancy realities
 
 ## Evidence on Hand
 
-- Fully implemented NestJS REST API with PostgreSQL schema ([barivara-api](file:///Users/ashrafulasif/My%20projects/Barivara/barivara-api)).
-- Live Next.js web application with authenticated dashboards, tenant registers, billing pipelines, and receipt printers ([barivara-web](file:///Users/ashrafulasif/My%20projects/Barivara/barivara-web)).
+- Fully implemented NestJS REST API with PostgreSQL schema ([apps/api](apps/api)).
+- Live Next.js web application with authenticated dashboards, tenant registers, billing pipelines, and receipt printers ([apps/web](apps/web)).
 - Canonical design tokens and architectural rationale documented in [DESIGN.md](file:///Users/ashrafulasif/My%20projects/Barivara/DESIGN.md).
 
 ## Product Principles

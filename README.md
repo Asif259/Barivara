@@ -235,7 +235,7 @@ Barivara/
 
 Ensure you have the following runtime environments installed on your machine:
 
-- **Node.js**: `v20.x` or `v22.x` (LTS recommended, minimum `>=18.0.0`)
+- **Node.js**: `v24.x` (CI uses npm `11.19.0`)
 - **Package Manager**: `npm` `v10.x` or `v11.x`
 - **Database**: **PostgreSQL 14+** (Local PostgreSQL instance or cloud database such as [Supabase](https://supabase.com))
 - **Git**: `v2.30+`
@@ -255,7 +255,7 @@ cd Barivara
 ### 2. Install Dependencies
 Install all monorepo workspace dependencies using npm:
 ```bash
-npm install
+npm ci --include=dev
 ```
 
 ### 3. Configure Environment Variables
@@ -354,7 +354,12 @@ Run these commands from the root directory of the monorepo:
 | `npm run dev` | Starts both `apps/web` (:3000) and `apps/api` (:4000) concurrently using Turborepo. |
 | `npm run build` | Compiles the backend API into `./dist` and prepares production assets. |
 | `npm run typecheck` | Executes TypeScript typecheck (`tsc --noEmit`) across all monorepo workspaces. |
-| `npm run test` | Runs all 24 unit test suites (244 tests) in `apps/api`. |
+| `npm run test` | Runs API unit tests and web WhatsApp receipt tests. |
+| `npm run test:e2e` | Runs the API integration journey with a disposable PostgreSQL database. |
+| `npm run check` | Generates Prisma Client and runs both applications’ lint, typecheck, and unit tests. |
+| `npm run build:all` | Builds both applications. |
+| `npm run graph:refresh` | Generates or updates the project’s Graphify knowledge graph. |
+| `npm run graph:status` | Checks whether application source has changed since graph generation. |
 | `npm run lint` | Runs ESLint across all workspaces. |
 | `npm run format` | Formats all code using Prettier according to `.prettierrc`. |
 | `npm run prisma:generate` | Generates the latest Prisma Client based on `schema.prisma`. |
@@ -436,22 +441,26 @@ The Next.js frontend (`apps/web`) is deployed on Vercel:
 The NestJS backend (`apps/api`) runs via LiteSpeed Node.js (`lsnode.js`):
 1. In Hostinger hPanel > **Deployments** (or Node.js Web App):
    - **Repository**: `https://github.com/Asif259/Barivara.git`
-   - **Branch**: `main`
+   - **Branch**: `production` after CI promotion is enabled (see the development workflow); otherwise the currently configured deployment branch.
    - **Root Directory**: `/`
    - **Build Command**: `npm run build`
    - **Application Startup File**: `dist/src/main.js`
-   - **Node.js Version**: `20.x` or `22.x`
+   - **Node.js Version**: `24.x` (matches CI)
 2. Add all production environment variables from `apps/api/.env.example` into Hostinger's Environment Variables table.
 3. Trigger deployment. The root `npm run build` command installs dependencies with `--include=dev`, compiles the NestJS API, and copies compiled output to `dist/src/main.js`.
 
 ---
+
+## AI-assisted development and CI/CD
+
+See [AGENTS.md](AGENTS.md) for AI engineering instructions and [the development workflow](docs/development-workflow.md) for Graphify queries, automated tests, GitHub Actions, and deployment branch setup.
 
 ## 🤝 Contributing & License
 
 ### Contributing
 Contributions to BariVara are welcome! Please follow these standards:
 1. Fork the repository and create your branch from `main`.
-2. Ensure all 24 unit test suites pass (`npm run test`).
+2. Run `npm run check` and `npm run build:all` before opening a pull request.
 3. Ensure TypeScript typechecking passes (`npm run typecheck`).
 4. Follow conventional commit messages (`feat:`, `fix:`, `style:`, `docs:`).
 

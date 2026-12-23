@@ -29,7 +29,7 @@
     "test:cov:check": "jest --coverage --passWithNoTests",
     "test:debug": "node --inspect-brk -r tsconfig-paths/register -r ts-node/register node_modules/.bin/jest --runInBand",
     "test:e2e": "npm run test:e2e:local",
-    "test:e2e:local": "NODE_ENV=test jest --config ./test/jest-e2e.json --runInBand"
+    "test:e2e:local": "node scripts/test-e2e.cjs"
   },
   "prisma": {
     "seed": "ts-node prisma/seed.ts"

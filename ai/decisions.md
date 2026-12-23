@@ -11,19 +11,19 @@
 - **Current implementation**: 
   - Password hashing with `argon2`.
   - JWT Access Token (default 15m) + Refresh Token (default 30d).
-  - Validated by `JwtAuthGuard` and `JwtStrategy` in `barivara-api/src/common/guards/`.
-  - Frontend auto-refreshes tokens via Axios response interceptors in `barivara-web/src/lib/api.ts`.
+  - Validated by `JwtAuthGuard` and `JwtStrategy` in `apps/api/src/common/guards/`.
+  - Frontend auto-refreshes tokens via Axios response interceptors in `apps/web/src/lib/api.ts`.
 - **Files/components affected**:
-  - `barivara-api/src/auth/*`
-  - `barivara-api/src/common/guards/jwt-auth.guard.ts`
-  - `barivara-api/src/common/decorators/current-user.decorator.ts`
-  - `barivara-web/src/lib/api.ts`
-  - `barivara-web/src/stores/auth-store.ts`
+  - `apps/api/src/auth/*`
+  - `apps/api/src/common/guards/jwt-auth.guard.ts`
+  - `apps/api/src/common/decorators/current-user.decorator.ts`
+  - `apps/web/src/lib/api.ts`
+  - `apps/web/src/stores/auth-store.ts`
 - **Known trade-offs**: 
   - Requires maintaining custom password reset, refresh token rotation, and rate-limiting logic on the backend.
   - Supabase client cannot rely on `auth.uid()` for Row Level Security policies.
 - **Evidence/source in project**: 
-  - `barivara-api/src/auth/auth.service.ts`
+  - `apps/api/src/auth/auth.service.ts`
   - `prisma/migrations/20260908220000_enable_rls_public_lockdown/migration.sql` (Line 10: `Does NOT create auth.uid() policies (BariVara uses custom NestJS JWTs)`).
 - **Reasoning status**: Verified from code and migration comments.
 
@@ -38,8 +38,8 @@
   - Revokes table, sequence, and routine privileges from `anon` and `authenticated`.
   - Application-level multi-tenant security is enforced in NestJS services via `userId` scoping.
 - **Files/components affected**:
-  - `barivara-api/prisma/migrations/20260908220000_enable_rls_public_lockdown/migration.sql`
-  - `barivara-api/src/prisma/prisma.service.ts`
+  - `apps/api/prisma/migrations/20260908220000_enable_rls_public_lockdown/migration.sql`
+  - `apps/api/src/prisma/prisma.service.ts`
 - **Known trade-offs**: 
   - Prevents the frontend from using Supabase Realtime or direct Supabase client queries.
   - Multi-tenancy must be strictly validated in every NestJS service method.
@@ -59,15 +59,15 @@
   3. Client uploads binary directly to Supabase via HTTP `PUT`.
   4. Client calls `POST /api/v1/files/:id/complete` to verify object existence and activate record.
 - **Files/components affected**:
-  - `barivara-api/src/files/*`
-  - `barivara-api/src/files/storage/supabase-storage.service.ts`
-  - `barivara-web/src/lib/file-upload.ts`
+  - `apps/api/src/files/*`
+  - `apps/api/src/files/storage/supabase-storage.service.ts`
+  - `apps/web/src/lib/file-upload.ts`
 - **Known trade-offs**: 
   - Requires a 3-step client-server orchestration.
   - Uncompleted uploads must be cleaned up if the client abandons the upload step.
 - **Evidence/source in project**: 
-  - `barivara-api/src/files/files.service.ts`
-  - `barivara-web/src/lib/file-upload.ts`.
+  - `apps/api/src/files/files.service.ts`
+  - `apps/web/src/lib/file-upload.ts`.
 - **Reasoning status**: Verified from implementation.
 
 ---
@@ -78,14 +78,14 @@
 - **Why it appears to have been made**: Standard IEEE-754 floating-point arithmetic introduces rounding inaccuracies (e.g., `0.1 + 0.2 = 0.30000000000000004`), which is unacceptable for rent, late fees, partial payments, and ledger balances.
 - **Current implementation**: 
   - Prisma schema defines `Decimal @db.Decimal(12, 2)`.
-  - Utility class `DecimalUtil` (`barivara-api/src/common/utils/decimal.util.ts`) wraps `decimal.js`.
+  - Utility class `DecimalUtil` (`apps/api/src/common/utils/decimal.util.ts`) wraps `decimal.js`.
   - `TransformInterceptor` converts Prisma `Decimal` instances to standard JSON numbers on the response wire.
 - **Files/components affected**:
-  - `barivara-api/prisma/schema.prisma`
-  - `barivara-api/src/common/utils/decimal.util.ts`
-  - `barivara-api/src/common/interceptors/transform.interceptor.ts`
-  - `barivara-api/src/payments/payments.service.ts`
-  - `barivara-api/src/monthly-rents/monthly-rents.service.ts`
+  - `apps/api/prisma/schema.prisma`
+  - `apps/api/src/common/utils/decimal.util.ts`
+  - `apps/api/src/common/interceptors/transform.interceptor.ts`
+  - `apps/api/src/payments/payments.service.ts`
+  - `apps/api/src/monthly-rents/monthly-rents.service.ts`
 - **Known trade-offs**: 
   - Requires explicit serialization/deserialization when converting Prisma query results to JSON.
 - **Evidence/source in project**: 
@@ -104,9 +104,9 @@
   - `payments.service.ts` implements `reversePayment(userId, paymentId, reason)`.
   - Inside a Prisma transaction, reversing a payment re-adds the amount to `monthlyRent.remainingAmount`, decreases `monthlyRent.paidAmount`, recalculates rent status (`PENDING | PARTIAL | OVERDUE`), and records an `AuditLog`.
 - **Files/components affected**:
-  - `barivara-api/prisma/schema.prisma`
-  - `barivara-api/src/payments/payments.service.ts`
-  - `barivara-api/src/payments/payments.controller.ts`
+  - `apps/api/prisma/schema.prisma`
+  - `apps/api/src/payments/payments.service.ts`
+  - `apps/api/src/payments/payments.controller.ts`
 - **Known trade-offs**: 
   - Slightly more complex reporting queries that must always filter for `status: COMPLETED`.
 - **Evidence/source in project**: 
@@ -122,7 +122,7 @@
 - **Current implementation**: 
   - Whenever `findOutstanding` or related rent list endpoints are queried, `refreshOverdueStatuses(userId)` scans past-due pending rents for that owner and updates them to `OVERDUE` in a single query.
 - **Files/components affected**:
-  - `barivara-api/src/monthly-rents/monthly-rents.service.ts`
+  - `apps/api/src/monthly-rents/monthly-rents.service.ts`
 - **Known trade-offs**: 
   - Rents are only marked `OVERDUE` in the database when an API query runs; status is not updated in real-time at midnight if no one opens the app.
 - **Evidence/source in project**: 
@@ -136,9 +136,9 @@
 - **Decision**: Explicitly execute `dns.setDefaultResultOrder('ipv4first')` in `main.ts`.
 - **Why it appears to have been made**: Cloud container platforms and hosting providers (Render, Hostinger) frequently lack outbound IPv6 routing or encounter `ENETUNREACH` errors when connecting to dual-stack database hostnames like Supabase.
 - **Current implementation**: 
-  - Set at the very top of `barivara-api/src/main.ts` inside a try-catch block.
+  - Set at the very top of `apps/api/src/main.ts` inside a try-catch block.
 - **Files/components affected**:
-  - `barivara-api/src/main.ts`
+  - `apps/api/src/main.ts`
 - **Known trade-offs**: 
   - Outbound connections ignore IPv6 even on networks where IPv6 is faster.
 - **Evidence/source in project**: 
@@ -147,18 +147,9 @@
 
 ---
 
-## Decision 8: In-Memory Maps for Password Reset OTPs
+## Decision 8: Persist Password Reset Tokens in PostgreSQL
 
-- **Decision**: Store password reset OTP codes and temporary reset sessions in JavaScript `Map` instances inside `AuthService`.
-- **Why it appears to have been made**: Rapid prototyping without adding schema migrations for short-lived OTP tokens in PostgreSQL.
-- **Current implementation**: 
-  - `pendingOtps = new Map<string, PendingOtpRecord>()` (expires in 10 minutes).
-  - `resetSessions = new Map<string, ResetSessionRecord>()` (expires in 15 minutes).
-- **Files/components affected**:
-  - `barivara-api/src/auth/auth.service.ts`
-- **Known trade-offs**: 
-  - Reset tokens and OTPs are lost on process restart.
-  - Multi-instance deployments (load balancing across 2+ servers) will fail OTP verification if requests hit different instances.
-- **Evidence/source in project**: 
-  - `src/auth/auth.service.ts` lines 42-45.
-- **Reasoning status**: Verified from code; trade-off inferred from Node.js runtime fundamentals.
+- **Decision**: Replace the original in-memory maps with the `PasswordResetToken` Prisma model. Persist hashes, expiry, attempts and completion state in `password_reset_tokens`.
+- **Implementation**: `apps/api/src/auth/auth.service.ts`, `apps/api/prisma/schema.prisma`, and migration `20261024170000_add_password_reset_tokens_and_token_version`.
+- Password reset, password change, and logout update `User.tokenVersion` to invalidate existing sessions. OTPs and temporary reset tokens have five-minute expiry; incorrect OTP attempts are limited to five.
+- **Trade-off**: Persistent reset records support independent API instances and require periodic expiry cleanup.

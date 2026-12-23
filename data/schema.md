@@ -135,14 +135,16 @@ Stores renter profiles, contact details, emergency contacts, and references to v
 | `occupation` | `String` | No | `null` | Occupation / employer |
 | `notes` | `String` | No | `null` | Additional background notes |
 | `isActive` | `Boolean` | Yes | `true` | Active tenant flag |
+| `createdById` | `String (UUID)` | No | `null` | Owner who created this tenant |
 | `createdAt` | `DateTime` | Yes | `now()` | Record creation timestamp |
 | `updatedAt` | `DateTime` | Yes | - | Record update timestamp |
 | `deletedAt` | `DateTime` | No | `null` | Soft deletion timestamp |
 
 - **Primary Key**: `id`
-- **Foreign Keys**: None (independent entity linked via `rental_agreements`)
-- **Indexes**: `@@index([phone])`
+- **Foreign Keys**: `createdById` → `users.id` (nullable, set null on deletion); rental relationships via `rental_agreements`.
+- **Indexes**: `@@index([phone])`, `@@index([createdById])`
 - **Security / Access Notes**: NID documents are stored in private Supabase bucket `tenant-documents` requiring signed URLs.
+- **Migration**: `20261223060000_add_tenant_image_columns` adds the current image fields and preserves existing NID references. Legacy columns remain in older databases for data preservation.
 
 ---
 
@@ -374,17 +376,17 @@ Maintains metadata, bucket locations, and verification states for files uploaded
 
 ## 4. Authentication Data
 
-- Handled completely by the `users` table via `passwordHash` (Argon2).
+- Account credentials use the `users` table and `passwordHash` (Argon2).
 - Authenticated state is transported through stateless JSON Web Tokens:
-  - `accessToken`: Standard JWT with 15m expiration containing `{ sub: user.id, role: user.role, email: user.email }`.
-  - `refreshToken`: Signed JWT with 30d expiration containing `{ sub: user.id }`.
-- Password reset OTPs are verified in-memory within `AuthService` (`pendingOtps`).
+  - `accessToken`: Standard JWT with 15m expiration containing `{ sub: user.id, role: user.role, tokenVersion: user.tokenVersion }`.
+  - `refreshToken`: Signed JWT with configurable expiration (default 7d) and the same versioned payload.
+- The `password_reset_tokens` table stores `userId`, `identifier`, `otpHash`, `expiresAt`, `attempts`, `resetTokenHash`, `resetTokenExpiresAt`, `completedAt` and `createdAt`. Password reset and logout invalidate old sessions via `users.tokenVersion`.
 
 ---
 
 ## 5. Security
 
-- **Row-Level Security (RLS)**: Enforced via PostgreSQL `ALTER TABLE ... ENABLE ROW LEVEL SECURITY;` on all 11 tables and `_prisma_migrations`.
+- **Row-Level Security (RLS)**: Enforced via PostgreSQL `ALTER TABLE ... ENABLE ROW LEVEL SECURITY;` on all 12 application tables and `_prisma_migrations`.
 - **Default-Deny Privileges**: Privileges are revoked from Supabase PostgREST roles `anon` and `authenticated`.
 - **Application Authorization**: NestJS services enforce ownership by joining against `ownerId === user.id`.
 

@@ -3,6 +3,7 @@
   "version": "1.0.0",
   "private": true,
   "workspaces": [
+    "apps/api",
     "apps/web"
   ],
   "scripts": {
@@ -15,7 +16,15 @@
     "start:prod": "node dist/src/main.js",
     "prisma:deploy": "npx prisma migrate deploy --schema=apps/api/prisma/schema.prisma",
     "prisma:generate": "npx prisma generate --schema=apps/api/prisma/schema.prisma",
-    "format": "prettier --write \"**/*.{ts,tsx,js,jsx,json,md}\""
+    "format": "prettier --write \"**/*.{ts,tsx,js,jsx,json,md}\"",
+    "build:all": "turbo run build",
+    "build:api": "npm run build --workspace barivara-api",
+    "build:web": "npm run build --workspace barivara-web",
+    "test:e2e": "npm run test:e2e --workspace barivara-api",
+    "graph:refresh": "node scripts/graphify.mjs refresh",
+    "graph:status": "node scripts/graphify.mjs status",
+    "graph:query": "node scripts/graphify.mjs query",
+    "check": "npm run prisma:generate && npm run lint && npm run typecheck && npm test"
   },
   "dependencies": {
     "@nestjs/cli": "^10.4.9",

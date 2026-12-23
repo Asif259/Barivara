@@ -17,7 +17,7 @@ enum Role {
 ```
 
 - **`OWNER`** (Fully Implemented): The primary account administrator. Owns properties, signs agreements, manages financial ledgers, executes reversals, and configures digital signatures.
-- **`MANAGER` / `STAFF`** (Partially Implemented): Role enum values exist in the database and a `RolesGuard` (`barivara-api/src/common/guards/roles.guard.ts`) is implemented. However, controller-level granular role restrictions are not actively enforced on domain routes; all data isolation is scoped to `ownerId === userId`.
+- **`MANAGER` / `STAFF`** (Partially Implemented): Role enum values exist in the database and a `RolesGuard` (`apps/api/src/common/guards/roles.guard.ts`) is implemented. However, controller-level granular role restrictions are not actively enforced on domain routes; all data isolation is scoped to `ownerId === userId`.
 - **Global Platform Superadmin**: **Status: Not Found**. There is no cross-tenant platform administration dashboard or back-office panel in either `barivara-api` or `barivara-web`.
 
 ---
@@ -59,8 +59,8 @@ Frontend URL: `/dashboard`
 Executive dashboard displays real-time portfolio occupancy and financial health.
 
 ### Evidence
-- Frontend: `barivara-web/src/app/(dashboard)/dashboard/page.tsx`
-- Backend: `barivara-api/src/dashboard/dashboard.service.ts`
+- Frontend: `apps/web/src/app/(dashboard)/dashboard/page.tsx`
+- Backend: `apps/api/src/dashboard/dashboard.service.ts`
 
 ---
 
@@ -107,8 +107,8 @@ Lease agreement status is `ENDED`; unit status is `VACANT`.
 - Emits `AuditAction.UPDATE` recording termination timestamp.
 
 ### Evidence
-- Frontend: `barivara-web/src/app/(dashboard)/agreements/page.tsx`
-- Backend: `barivara-api/src/rental-agreements/rental-agreements.service.ts` (lines 330-380)
+- Frontend: `apps/web/src/app/(dashboard)/agreements/page.tsx`
+- Backend: `apps/api/src/rental-agreements/rental-agreements.service.ts` (lines 330-380)
 
 ---
 
@@ -153,7 +153,7 @@ Payment ledger reflects `REVERSED` transaction; tenant's outstanding balance inc
 - Emits `AuditAction.PAYMENT_REVERSED` with reversal metadata.
 
 ### Evidence
-- Backend: `barivara-api/src/payments/payments.service.ts` (lines 140-230)
+- Backend: `apps/api/src/payments/payments.service.ts` (lines 140-230)
 
 ---
 
@@ -191,8 +191,8 @@ Frontend URL: Settings / Audit Trail (or direct API inspection)
 Complete history of administrative and financial operations displayed to owner.
 
 ### Evidence
-- Backend: `barivara-api/src/audit-logs/audit-logs.controller.ts`
-- Service: `barivara-api/src/audit-logs/audit-logs.service.ts`
+- Backend: `apps/api/src/audit-logs/audit-logs.controller.ts`
+- Service: `apps/api/src/audit-logs/audit-logs.service.ts`
 
 ---
 
@@ -231,5 +231,5 @@ Frontend URL: `/settings` $\to$ "মালিকের ডিজিটাল স
 Digital signature bound to landlord profile and automatically linked to subsequent payment receipts.
 
 ### Evidence
-- Backend: `barivara-api/src/users/users.controller.ts` (lines 37-91)
-- Service: `barivara-api/src/users/users.service.ts`
+- Backend: `apps/api/src/users/users.controller.ts` (lines 37-91)
+- Service: `apps/api/src/users/users.service.ts`
