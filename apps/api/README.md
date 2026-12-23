@@ -164,6 +164,6 @@ Clients can send the language header or query parameter:
 
 ### Payment reminders
 
-Set `RENT_REMINDER_AUTOMATION_ENABLED=true` to run the optional payment reminder timer. Owners configure schedules, languages, approved email recipients, and bilingual wording from the web app. Optionally configure `OPENAI_API_KEY` and `OPENAI_REMINDER_MODEL` for AI-assisted wording. See [scheduled tasks](../../workflows/scheduled-tasks.md) for eligibility, duplicate prevention, and delivery outcomes.
+Set `RENT_REMINDER_AUTOMATION_ENABLED=true` to run the optional payment reminder timer. Owners configure schedules, languages, approved email recipients, and bilingual wording from the web app. Optionally configure `GROQ_API_KEY` and `GEMINI_API_KEY` for AI-assisted wording with automatic fallback. See [scheduled tasks](../../workflows/scheduled-tasks.md) for eligibility, duplicate prevention, and delivery outcomes.
 
-Landlord insights accept `year`, `month`, and optional `propertyId`. Configure `OPENAI_API_KEY` and optionally `OPENAI_INSIGHTS_MODEL` for on-demand prioritization. Standard summaries are available without a key. See [scheduled tasks](../../workflows/scheduled-tasks.md) for the calculation and privacy rules.
+Landlord insights accept `year`, `month`, and optional `propertyId`. The same provider keys enable on-demand prioritization. See [AI provider configuration](../../docs/development-workflow.md#ai-provider-configuration) for model overrides and legacy OpenAI support. Standard summaries are available without a key. See [scheduled tasks](../../workflows/scheduled-tasks.md) for the calculation and privacy rules.

@@ -5,6 +5,7 @@ import {
   NotFoundException,
 } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
+import { isAiAvailable } from '../common/ai/structured-ai';
 import { Prisma } from '@prisma/client';
 import { fromZonedTime } from 'date-fns-tz';
 import { isEmail } from 'class-validator';
@@ -158,7 +159,7 @@ export class ReminderAutomationService {
       schedulerAvailable:
         this.config.get<boolean>('automation.remindersEnabled') === true,
       emailAvailable: this.email.remindersAvailable,
-      aiAvailable: !!this.config.get<string>('openai.apiKey'),
+      aiAvailable: isAiAvailable(this.config),
     };
   }
 

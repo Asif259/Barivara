@@ -2,6 +2,7 @@ import { Injectable, NotFoundException } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { Prisma } from '@prisma/client';
 import { Decimal } from 'decimal.js';
+import { generateStructuredAi, isAiAvailable } from '../common/ai/structured-ai';
 import { DateUtil } from '../common/utils/date.util';
 import { ErrorCode } from '../common/constants/error-codes';
 import { PrismaService } from '../prisma/prisma.service';
@@ -92,7 +93,7 @@ export class LandlordInsightsService {
       title: { en: 'Expenses increased', bn: 'ব্যয় বেড়েছে' },
       detail: { en: `Recorded expenses are ${money(f.expenses.minus(old.expenses))} higher than the preceding period. Review the expense ledger.`, bn: `আগের মাসের তুলনায় নথিভুক্ত ব্যয় ${money(f.expenses.minus(old.expenses), true)} বেশি। ব্যয়ের খাতা যাচাই করুন।` },
     });
-    const aiAvailable = !!this.config.get<string>('openai.apiKey');
+    const aiAvailable = isAiAvailable(this.config);
     const ranked = assist && findings.length > 1 && aiAvailable
       ? await this.prioritize(findings)
       : null;
@@ -112,42 +113,24 @@ export class LandlordInsightsService {
 
   private async prioritize(findings: Finding[]): Promise<Finding[] | null> {
     const ids = findings.map(finding => finding.id);
-    try {
-      // Only generic condition codes cross the provider boundary. All text and
-      // amounts are rendered locally, and the model cannot add or remove facts.
-      const response = await fetch('https://api.openai.com/v1/responses', {
-        method: 'POST',
-        headers: {
-          Authorization: `Bearer ${this.config.get<string>('openai.apiKey')}`,
-          'Content-Type': 'application/json',
-        },
-        signal: AbortSignal.timeout(10000),
-        body: JSON.stringify({
-          model: this.config.get<string>('openai.insightsModel'),
-          store: false,
-          input: `Rank these generic rental-management conditions in practical action order. Prioritize missing invoices and overdue balances, then expense review. Return each code exactly once: ${ids.join(', ')}.`,
-          max_output_tokens: 250,
-          text: { format: {
-            type: 'json_schema', name: 'landlord_priorities', strict: true,
-            schema: {
-              type: 'object',
-              properties: { order: { type: 'array', items: { type: 'string', enum: ids } } },
-              required: ['order'], additionalProperties: false,
-            },
-          } },
-        }),
-      });
-      if (!response.ok) return null;
-      const result = await response.json();
-      if (result.status !== 'completed') return null;
-      const output = result.output?.find((item: { type: string }) => item.type === 'message')
-        ?.content?.find((item: { type: string }) => item.type === 'output_text')?.text;
-      const order: unknown = JSON.parse(output).order;
+    // Only generic condition codes cross the provider boundary. All financial
+    // facts and explanations are rendered locally.
+    return generateStructuredAi(this.config, {
+      purpose: 'insights',
+      name: 'landlord_priorities',
+      prompt: `Rank these generic rental-management conditions in practical action order. Prioritize missing invoices and overdue balances, then expense review. Return each code exactly once: ${ids.join(', ')}.`,
+      maxTokens: 250,
+      schema: {
+        type: 'object',
+        properties: { order: { type: 'array', items: { type: 'string', enum: ids } } },
+        required: ['order'],
+        additionalProperties: false,
+      },
+    }, (value) => {
+      const order: unknown = (value as { order?: unknown } | null)?.order;
       if (!Array.isArray(order) || order.length !== ids.length ||
           new Set(order).size !== ids.length || order.some(id => !ids.includes(id))) return null;
       return order.map(id => findings.find(finding => finding.id === id)!);
-    } catch {
-      return null;
-    }
+    });
   }
 }
