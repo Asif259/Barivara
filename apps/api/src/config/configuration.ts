@@ -29,6 +29,16 @@ export default () => ({
     monthlyBillingEnabled: process.env.RENT_MONTHLY_AUTOMATION_ENABLED === 'true',
     overdueRentsEnabled: process.env.RENT_OVERDUE_AUTOMATION_ENABLED === 'true',
   },
+  groq: {
+    apiKey: process.env.GROQ_API_KEY,
+    reminderModel: process.env.GROQ_MODEL || 'openai/gpt-oss-120b',
+    insightsModel: process.env.GROQ_MODEL || 'openai/gpt-oss-120b',
+  },
+  gemini: {
+    apiKey: process.env.GEMINI_API_KEY,
+    reminderModel: process.env.GEMINI_MODEL || 'gemini-3.1-flash-lite',
+    insightsModel: process.env.GEMINI_MODEL || 'gemini-3.1-flash-lite',
+  },
   openai: {
     apiKey: process.env.OPENAI_API_KEY,
     reminderModel: process.env.OPENAI_REMINDER_MODEL || 'gpt-4.1-mini',

@@ -77,8 +77,22 @@ For Phase 2 monthly billing, apply migration `20261223090000_add_monthly_billing
 
 ### Payment reminder automation
 
-Deploy migration `20261223100000_add_payment_reminder_automation` before the updated API. On Hostinger, set `RENT_REMINDER_AUTOMATION_ENABLED=true` to start the scheduler. Existing SMTP configuration supports email delivery. Owners opt in through Rents → Payment reminders and approve individual tenant email addresses. Optionally set the API-only `OPENAI_API_KEY` and `OPENAI_REMINDER_MODEL` (default `gpt-4.1-mini`) for AI wording. Never include the key in Vercel client variables. With no AI key, templates are available. Integration tests disable timers, SMTP and external AI and exercise delivery with a mocked transport and a disposable PostgreSQL database.
+Deploy migration `20261223100000_add_payment_reminder_automation` before the updated API. On Hostinger, set `RENT_REMINDER_AUTOMATION_ENABLED=true` to start the scheduler. Existing SMTP configuration supports email delivery. Owners opt in through Rents → Payment reminders and approve individual tenant email addresses. Configure the API-only AI keys below for optional wording generation. Never include the key in Vercel client variables. With no AI key, templates are available. Integration tests disable timers, SMTP and external AI and exercise delivery with a mocked transport and a disposable PostgreSQL database.
 
 ### Landlord summaries and financial insights
 
-The Reports page displays bilingual standard insights automatically. To enable optional AI prioritization, set `OPENAI_API_KEY` on the Hostinger API and optionally `OPENAI_INSIGHTS_MODEL` (default `gpt-4.1-mini`). The existing reminder key can be shared. Do not expose the key to the web client. AI receives generic finding codes only; amounts and bilingual explanations are rendered by BariVara. There is no additional migration or background timer for summaries. Integration and unit tests cover standard summaries, owner isolation and mocked AI ranking and fallback.
+The Reports page displays bilingual standard insights automatically. The same provider configuration enables on-demand AI prioritization. Do not expose the key to the web client. AI receives generic finding codes only; amounts and bilingual explanations are rendered by BariVara. There is no additional migration or background timer for summaries. Integration and unit tests cover standard summaries, owner isolation and mocked AI ranking and fallback.
+
+
+### AI provider configuration
+
+Set these variables only in the Hostinger API environment:
+
+| Variable | Default / purpose |
+|---|---|
+| `GROQ_API_KEY` | Primary provider key from [Groq](https://console.groq.com/keys) |
+| `GROQ_MODEL` | `openai/gpt-oss-120b` |
+| `GEMINI_API_KEY` | Fallback key from [Google AI Studio](https://aistudio.google.com/apikey) |
+| `GEMINI_MODEL` | `gemini-3.1-flash-lite` |
+
+Groq is attempted first when configured. Gemini is attempted if Groq is absent or its response fails validation, times out, or returns an API error. If both fail, the standard bilingual output is used. An existing OpenAI-only configuration remains supported using `OPENAI_API_KEY`, `OPENAI_REMINDER_MODEL`, and `OPENAI_INSIGHTS_MODEL`; it is used only when neither free-tier provider is configured. Free-tier quotas are provider-controlled. Keep both keys out of Git and the frontend. No database migration is required. Use development-only mock tests for rate limits, invalid responses and outages; production logs include only the operation and provider name/status.

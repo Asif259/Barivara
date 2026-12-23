@@ -154,6 +154,22 @@ export class EnvironmentVariables {
 
   @IsOptional()
   @IsString()
+  GROQ_API_KEY?: string;
+
+  @IsOptional()
+  @IsString()
+  GROQ_MODEL?: string;
+
+  @IsOptional()
+  @IsString()
+  GEMINI_API_KEY?: string;
+
+  @IsOptional()
+  @IsString()
+  GEMINI_MODEL?: string;
+
+  @IsOptional()
+  @IsString()
   OPENAI_API_KEY?: string;
 
   @IsOptional()

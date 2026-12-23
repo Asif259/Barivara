@@ -171,3 +171,5 @@
 - Share the Decimal monthly report calculation and read current and prior billing periods in one repeatable-read snapshot. Exclude cancelled and soft-deleted records and use Dhaka calendar boundaries for expenses. Display collection rates only when invoices have a positive billed total.
 - Render bilingual summaries and findings using verified application data. Optional OpenAI prioritization receives only generic condition codes and returns a validated permutation of those codes. Provider failures fall back to the standard order.
 - Keep insights read-only and on demand with explicit AI initiation. The billing-period collection view includes payments applied as of the request time, while expenses are selected by calendar month.
+
+- Use Groq first and Gemini as fallback for generic reminder wording and condition-code ranking. Validate each provider response before acceptance. If both configured providers fail, use standard output. Existing OpenAI-only installations retain their previous provider.

@@ -74,4 +74,31 @@ describe('LandlordInsightsService', () => {
     await expect(service.get('owner', { propertyId: 'other' }, true)).rejects.toMatchObject({ status: 404 });
     expect(provider).not.toHaveBeenCalled();
   });
+
+  it('falls back from invalid Groq ordering to validated Gemini ordering', async () => {
+    config.set('groq.apiKey', 'groq-test');
+    config.set('groq.insightsModel', 'groq-model');
+    config.set('gemini.apiKey', 'gemini-test');
+    config.set('gemini.insightsModel', 'gemini-model');
+    provider.mockResolvedValueOnce({
+      ok: true,
+      json: async () => ({ choices: [{ finish_reason: 'stop',
+        message: { content: '{"order":["overdue","overdue"]}' },
+      }] }),
+    } as Response).mockResolvedValueOnce({
+      ok: true,
+      json: async () => ({ candidates: [{ finishReason: 'STOP',
+        content: { parts: [{ text: '{"order":["deficit","overdue"]}' }] },
+      }] }),
+    } as Response);
+    const result = await service.get('private-owner-id', { propertyId: 'private-property-id' }, true);
+    expect(result.aiAvailable).toBe(true);
+    expect(result.source).toBe('ai');
+    expect(result.findings.map(f => f.id)).toEqual(['deficit', 'overdue']);
+    expect(provider).toHaveBeenCalledTimes(2);
+    for (const [, options] of provider.mock.calls) {
+      expect(options.body).not.toMatch(/private-owner-id|private-property-id|750\.04|1000\.05/);
+    }
+  });
+
 });
