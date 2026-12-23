@@ -10,11 +10,11 @@
 1. **Dual Language First-Class Support (বাংলা & English)**:
    - The user-facing domain is designed for the Bangladesh rental real estate market.
    - All backend error messages and responses MUST provide bilingual text via `Accept-Language: bn` (default) or `Accept-Language: en` (or `?lang=bn|en`).
-   - Frontend translations are centralized in `barivara-web/src/lib/translations.ts`. Never hardcode raw strings into UI components without verifying their presence in the language dictionary.
+   - Frontend translations are centralized in `apps/web/src/lib/translations.ts`. Never hardcode raw strings into UI components without verifying their presence in the language dictionary.
 2. **Financial Precision Guarantee**:
    - Never use standard JavaScript `Number` floating-point math for money calculations (rent, dues, fees, penalties, deposits, expenses).
    - Backend database columns use PostgreSQL `Decimal(12, 2)`.
-   - Backend calculations MUST use `Decimal.js` via `DecimalUtil` (`barivara-api/src/common/utils/decimal.util.ts`).
+   - Backend calculations MUST use `Decimal.js` via `DecimalUtil` (`apps/api/src/common/utils/decimal.util.ts`).
    - The global interceptor `TransformInterceptor` converts Prisma `Decimal` instances to serializable numbers at the API boundary.
 3. **Atomic Financial Transactions**:
    - Any operation touching payments, payment reversals, agreement status transitions, or rent generation MUST execute inside `prisma.$transaction`.
@@ -63,7 +63,7 @@
    - When introducing fields on the frontend, check the backend DTO first. If the field is optional or mode-dependent (e.g. create vs update), reflect it in both DTOs or strip it before sending.
 2. **Date & Timezone Handling**:
    - Dates in the database are stored in UTC ISO-8601 strings.
-   - Date calculations, due dates, and reporting periods operate with Dhaka timezone awareness (`Asia/Dhaka`, UTC+6) using `DateUtil` (`barivara-api/src/common/utils/date.util.ts`) and `date-fns-tz`.
+   - Date calculations, due dates, and reporting periods operate with Dhaka timezone awareness (`Asia/Dhaka`, UTC+6) using `DateUtil` (`apps/api/src/common/utils/date.util.ts`) and `date-fns-tz`.
 3. **Soft Deletion Convention**:
    - Entities (`User`, `Property`, `Unit`, `Tenant`, `RentalAgreement`, `Expense`, `Media`) have a nullable `deletedAt DateTime?` column.
    - Soft-deleted entities MUST be excluded in all queries using `{ deletedAt: null }`.
@@ -72,7 +72,7 @@
    - Payments are never updated or hard-deleted.
    - If a payment is wrong, it is reversed via `POST /api/v1/payments/:id/reverse`, updating status to `REVERSED` and logging an audit record.
 5. **Frontend State & API Layer**:
-   - UI components must not call `fetch` or `axios` directly; use `apiClient` or exported API services in `barivara-web/src/lib/api.ts`.
+   - UI components must not call `fetch` or `axios` directly; use `apiClient` or exported API services in `apps/web/src/lib/api.ts`.
    - Global client state is divided cleanly: `auth-store.ts` (Zustand with localStorage persistence) and `language-store.ts` (Zustand with cookie/storage persistence).
 
 ---
@@ -81,12 +81,12 @@
 
 | File / Module | Reason for Caution |
 |---|---|
-| `barivara-api/src/payments/payments.service.ts` | Handles financial transactions, balance updates, payment creation, and reversals inside atomic locks. |
-| `barivara-api/src/monthly-rents/monthly-rents.service.ts` | Calculates due dates, late fees, rent generation, and overdue status changes. |
-| `barivara-api/src/rental-agreements/rental-agreements.service.ts` | Controls unit occupancy transitions (`VACANT` $\leftrightarrow$ `OCCUPIED`), overlap validation, and rent generation. |
-| `barivara-api/src/files/storage/supabase-storage.service.ts` | Manages private bucket security, signed upload URLs, and token lifetime. |
-| `barivara-api/prisma/schema.prisma` | Core source of truth for the entire database. Schema changes require migration sync. |
-| `barivara-web/src/lib/api.ts` | Handles JWT refresh token interceptor queue. Concurrency mistakes here can cause infinite refresh loops. |
+| `apps/api/src/payments/payments.service.ts` | Handles financial transactions, balance updates, payment creation, and reversals inside atomic locks. |
+| `apps/api/src/monthly-rents/monthly-rents.service.ts` | Calculates due dates, late fees, rent generation, and overdue status changes. |
+| `apps/api/src/rental-agreements/rental-agreements.service.ts` | Controls unit occupancy transitions (`VACANT` $\leftrightarrow$ `OCCUPIED`), overlap validation, and rent generation. |
+| `apps/api/src/files/storage/supabase-storage.service.ts` | Manages private bucket security, signed upload URLs, and token lifetime. |
+| `apps/api/prisma/schema.prisma` | Core source of truth for the entire database. Schema changes require migration sync. |
+| `apps/web/src/lib/api.ts` | Handles JWT refresh token interceptor queue. Concurrency mistakes here can cause infinite refresh loops. |
 
 ---
 
@@ -108,7 +108,7 @@
 ## 6. Testing & Validation Expectations
 
 1. **Unit Tests**:
-   - Run `npm run test:unit` in `barivara-api`.
+   - Run `npm run test:unit --workspace barivara-api` or root `npm test` to include the web suite.
    - Financial calculation logic must maintain 100% test coverage.
 2. **Type Checking & Linting**:
    - Backend: `npm run typecheck` (`tsc --noEmit`) and `npm run lint:check`.
@@ -123,7 +123,7 @@
 1. **Hostinger Node.js Application Settings**:
    - Entry file must always be set to `dist/src/main.js`.
    - Start command: `npm run start:prod` (invoking `node dist/src/main.js`).
-   - Build command: `npm install && npx prisma generate && npx prisma migrate deploy && npm run build`.
+   - Build command: `npm run build`. Execute production migrations using the controlled release procedure.
 2. **Database Pooling**:
    - Hostinger Node apps should connect to Supabase via the Transaction Pooler (`aws-0-[region].pooler.supabase.com:6543`) with `?sslmode=require&pgbouncer=true`.
 3. **Vercel Frontend Configuration**:
@@ -135,9 +135,13 @@
 ## 8. Security-Sensitive Areas
 
 1. **Row-Level Security (RLS)**:
-   - Supabase PostgREST access is locked down (all tables have RLS enabled with default-deny).
+   - Supabase PostgREST access is locked down (application tables have RLS enabled with default-deny).
    - Only backend connection via `DATABASE_URL` (superuser role) accesses tables.
 2. **Password Security**:
    - Passwords are hashed with `argon2`. Never substitute with plain SHA-256 or bcrypt without explicit approval.
 3. **Rate Limiting**:
    - `ThrottlerModule` protects `/api/v1/auth/login` (10/min), `/api/v1/auth/register` (10/min), and `/api/v1/auth/forgot-password` (5/min).
+
+## 9. Graphify and CI
+
+Follow root `AGENTS.md` and [the development workflow](../docs/development-workflow.md). Use focused graph queries and confirm relationships in the actual source. Run `npm run check` and `npm run build:all` before merging; refresh the graph when application code changes.

@@ -3,8 +3,8 @@
 ## 1. Overview
 
 Data in BariVara moves through a decoupled client-server architecture:
-- The **Next.js frontend** (`barivara-web`) renders server and client components, manages form state via React Hook Form and Zod, and issues HTTP requests via an Axios client with auto-refreshing JWT authentication.
-- The **NestJS backend** (`barivara-api`) validates incoming payloads with strict class-validator DTOs, verifies ownership isolation, executes database mutations inside atomic Prisma transactions, and formats responses into standard bilingual envelopes.
+- The **Next.js frontend** (`apps/web`) renders server and client components, manages form state via React Hook Form and Zod, and issues HTTP requests via an Axios client with auto-refreshing JWT authentication.
+- The **NestJS backend** (`apps/api`) validates incoming payloads with strict class-validator DTOs, verifies ownership isolation, executes database mutations inside atomic Prisma transactions, and formats responses into standard bilingual envelopes.
 - **Supabase PostgreSQL** persists relational entities, while **Supabase Storage** holds document and image binaries uploaded directly by the client using pre-signed upload URLs.
 
 ---
@@ -30,7 +30,7 @@ flowchart TD
     subgraph Storage ["External Cloud Infrastructure"]
         DB[("Supabase PostgreSQL (RLS Default-Deny)")]
         Buckets[("Supabase Storage Buckets (Signed URLs)")]
-        Resend["Resend Email API"]
+        SMTP["SMTP Email (Nodemailer)"]
     end
 
     UI --> Store
@@ -41,7 +41,7 @@ flowchart TD
     Controller --> Service
     Service -- "Prisma Client (TLS Pooler)" --> DB
     Service -- "Signed Upload URL Request" --> Buckets
-    Service -- "HTTPS API Dispatch (OTP)" --> Resend
+    Service -- "SMTP Dispatch (OTP)" --> SMTP
     DB --> Service
     Service --> Controller
     Controller --> Interceptor
@@ -61,14 +61,14 @@ sequenceDiagram
     participant Web as Next.js Web App
     participant API as NestJS /auth
     participant DB as PostgreSQL
-    participant Email as Resend Email API
+    participant Email as SMTP Email (Nodemailer)
 
     User->>Web: Enter Email/Phone & Password
     Web->>API: POST /api/v1/auth/login
     API->>DB: Query User by email or phone
     DB-->>API: Return User Record
     API->>API: Verify Password with argon2.verify()
-    API->>API: Generate Access Token (15m) & Refresh Token (30d)
+    API->>API: Generate Access Token (15m) & Refresh Token (7d)
     API-->>Web: Return { accessToken, refreshToken, user }
     Web->>Web: Persist tokens in auth-store (localStorage)
 
@@ -76,7 +76,7 @@ sequenceDiagram
     Web->>API: Request protected route with expired access token
     API-->>Web: HTTP 401 Unauthorized
     Web->>API: POST /api/v1/auth/refresh { refreshToken }
-    API->>API: Verify Refresh Token signature
+    API->>API: Verify Refresh Token signature and tokenVersion
     API-->>Web: Return { accessToken, newRefreshToken }
     Web->>API: Retry original request with new accessToken
 ```
@@ -153,15 +153,15 @@ BariVara uses **soft deletion** on business entities:
 
 ## 8. External Services Integration Flow
 
-### Resend Email (OTP Flow)
+### SMTP Email (OTP Flow)
 1. User clicks "Forgot Password" on `/forgot-password`.
 2. Backend generates a cryptographically secure 6-digit numeric OTP.
-3. Stored in memory map (`pendingOtps`) with a 10-minute expiry.
-4. Backend formats bilingual HTML email and invokes Resend HTTPS API (`resend.emails.send()`).
+3. Stored as a hash in `password_reset_tokens` with a five-minute expiry.
+4. Backend formats bilingual HTML email and sends it with Nodemailer over SMTP.
 5. User enters OTP on `/verify-password-reset-otp` to receive a temporary reset session token.
 
 ### WhatsApp Web Direct Dispatch
-1. When rent is collected, frontend invokes `generateWhatsAppReceiptMessage()` (`barivara-web/src/lib/whatsapp-receipt.ts`).
+1. When rent is collected, frontend invokes `generateWhatsAppReceiptMessage()` (`apps/web/src/lib/whatsapp-receipt.ts`).
 2. Formats a full Bengali rent receipt with tenant name, flat number, month/year, total rent, amount collected, remaining dues, and payment date.
 3. Opens browser window with `https://wa.me/{tenantPhone}?text={encodedText}` directly dispatching the receipt to the tenant's WhatsApp without backend SMS gateway overhead.
 

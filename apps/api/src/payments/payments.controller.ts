@@ -49,7 +49,7 @@ export class PaymentsController {
 
   @Post(':id/reverse')
   @ApiOperation({ summary: 'ভুল বা বাতিলকৃত পেমেন্ট রিভার্স করুন' })
-  @ApiResponse({ status: 200, type: StandardSuccessResponseDto })
+  @ApiResponse({ status: 201, type: StandardSuccessResponseDto })
   @ApiResponse({ status: 400, type: StandardErrorResponseDto })
   @ApiResponse({ status: 404, type: StandardErrorResponseDto })
   reverse(

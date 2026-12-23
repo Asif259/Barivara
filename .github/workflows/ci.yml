@@ -1,0 +1,116 @@
+name: BariVara CI/CD
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: barivara-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  checks:
+    name: Lint, typecheck, unit tests and builds
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    env:
+      NEXT_PUBLIC_API_URL: http://localhost:4000/api/v1
+      NEXT_PUBLIC_SITE_URL: http://localhost:3000
+      NEXT_TELEMETRY_DISABLED: '1'
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+          cache: npm
+      - run: npm install --global npm@11.19.0
+      - run: npm ci --include=dev
+      - run: npm run check
+      - run: npm run build:all
+      - run: test -f apps/api/dist/src/main.js
+
+  integration:
+    name: API integration (PostgreSQL)
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: barivara_test
+          POSTGRES_DB: barivara_test
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres -d barivara_test"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    env:
+      DATABASE_URL: postgresql://postgres:barivara_test@localhost:5432/barivara_test
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+          cache: npm
+      - run: npm install --global npm@11.19.0
+      - run: npm ci --include=dev
+      - name: Prepare Supabase-compatible database roles
+        run: docker exec "${{ job.services.postgres.id }}" psql -U postgres -d barivara_test -v ON_ERROR_STOP=1 -c 'CREATE ROLE anon; CREATE ROLE authenticated;'
+      - run: npm run prisma:deploy
+      - run: npm run prisma:generate
+      - run: npm run test:e2e
+
+  graph:
+    name: Graphify knowledge graph
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.13'
+      - run: python -m pip install graphifyy==0.9.112
+      - run: npm run graph:refresh
+      - run: npm run graph:status
+      - uses: actions/upload-artifact@v4
+        with:
+          name: graphify-${{ github.sha }}
+          path: |
+            graphify-out/GRAPH_REPORT.md
+            graphify-out/graph.json
+            graphify-out/graph.html
+          retention-days: 14
+          if-no-files-found: error
+
+  release:
+    name: Promote verified commit to production branch
+    if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request' && vars.ENABLE_PRODUCTION_PROMOTION == 'true'
+    needs: [checks, integration, graph]
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    environment: production
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - name: Fast-forward production to tested commit
+        run: |
+          git fetch origin main
+          if [ "$(git rev-parse origin/main)" != "$GITHUB_SHA" ]; then
+            echo 'A newer main commit exists. Its workflow will handle promotion.'
+            exit 0
+          fi
+          git push origin "$GITHUB_SHA:refs/heads/production"

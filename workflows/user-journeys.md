@@ -1,6 +1,6 @@
 # User Journeys
 
-> End-to-end user workflows reverse-engineered from the BariVara codebase (`barivara-api` & `barivara-web`).  
+> End-to-end user workflows reverse-engineered from the BariVara codebase (`apps/api` & `apps/web`).
 > Primary Actor: **Landlord / Property Owner** (`Role.OWNER`).
 
 ---
@@ -19,7 +19,7 @@ Frontend URL: `/register`
 
 ### Flow
 1. User navigates to `/register` and fills in **Name**, **Email**, **Phone number**, and **Password**.
-2. Frontend validates inputs using Zod schema in `barivara-web/src/app/(auth)/register/page.tsx`.
+2. Frontend validates inputs using Zod schema in `apps/web/src/app/(auth)/register/page.tsx`.
 3. Client dispatches `POST /api/v1/auth/register` with request payload.
 4. Backend applies `ThrottlerGuard` (rate limit: 10 req/min) and validates payload via `RegisterDto`.
 5. Backend verifies uniqueness of email and phone in database table `users`.
@@ -46,9 +46,9 @@ User record created in database; tokens stored in client; user authenticated on 
 - **HTTP 429**: Too many registration attempts within 60 seconds.
 
 ### Evidence
-- Frontend: `barivara-web/src/app/(auth)/register/page.tsx`
-- Backend: `barivara-api/src/auth/auth.controller.ts` (lines 35-47)
-- Service: `barivara-api/src/auth/auth.service.ts` (`register`)
+- Frontend: `apps/web/src/app/(auth)/register/page.tsx`
+- Backend: `apps/api/src/auth/auth.controller.ts` (lines 35-47)
+- Service: `apps/api/src/auth/auth.service.ts` (`register`)
 
 ---
 
@@ -93,8 +93,8 @@ Valid session established; client seamlessly refreshed on token expiration.
 - **HTTP 401 on Refresh**: Invalid or expired refresh token $\to$ client logs out, clears localStorage, redirects to `/login`.
 
 ### Evidence
-- Frontend: `barivara-web/src/lib/api.ts` (lines 47-165)
-- Backend: `barivara-api/src/auth/auth.controller.ts` (lines 49-74)
+- Frontend: `apps/web/src/lib/api.ts` (lines 47-165)
+- Backend: `apps/api/src/auth/auth.controller.ts` (lines 49-74)
 
 ---
 
@@ -113,13 +113,13 @@ Frontend URL: `/forgot-password` $\to$ `/reset-password`
 1. User submits email address on `/forgot-password`.
 2. Client calls `POST /api/v1/auth/forgot-password { email }`.
 3. Backend generates a 6-digit cryptographically secure numeric OTP using `crypto.randomInt()`.
-4. Backend stores OTP in memory map `pendingOtps` with a 10-minute expiry timestamp.
-5. Backend invokes `EmailService.sendPasswordResetOtp()` via Resend HTTPS API (`resend.emails.send`).
+4. Backend stores a hashed OTP in `PasswordResetToken` with a five-minute expiry.
+5. Backend invokes `EmailService.sendPasswordResetOtp()` via Nodemailer SMTP.
 6. User receives email with 6-digit OTP code.
 7. User enters code on `/reset-password` $\to$ client calls `POST /api/v1/auth/verify-password-reset-otp { identifier, otp }`.
-8. Backend verifies OTP match, removes it from `pendingOtps`, and generates temporary `resetToken` in `resetSessions` map (15-minute expiry).
+8. Backend verifies the OTP, tracks attempts, and generates a temporary reset token with a hashed value and five-minute expiry in the database.
 9. User enters new password $\to$ client calls `POST /api/v1/auth/reset-password { resetToken, newPassword }`.
-10. Backend verifies `resetToken`, hashes new password via `argon2`, and updates `users.passwordHash`.
+10. Backend verifies `resetToken`, hashes new password via `argon2`, updates `users.passwordHash`, and increments `users.tokenVersion` within a transaction.
 
 ### APIs
 - `POST /api/v1/auth/forgot-password`
@@ -129,7 +129,7 @@ Frontend URL: `/forgot-password` $\to$ `/reset-password`
 ### Data Involved
 - Tables: `users`
 - In-memory: `pendingOtps`, `resetSessions`
-- External Service: Resend Email API
+- External Service: Nodemailer SMTP
 
 ### Success State
 Password hash updated in database; user can log in with new password.
@@ -139,9 +139,9 @@ Password hash updated in database; user can log in with new password.
 - **HTTP 429**: Rate limit exceeded (5 requests/min on forgot-password).
 
 ### Evidence
-- Frontend: `barivara-web/src/app/(auth)/forgot-password/page.tsx`
-- Backend: `barivara-api/src/auth/auth.service.ts` (lines 280-495)
-- Email: `barivara-api/src/email/email.service.ts`
+- Frontend: `apps/web/src/app/(auth)/forgot-password/page.tsx`
+- Backend: `apps/api/src/auth/auth.service.ts` (lines 280-495)
+- Email: `apps/api/src/email/email.service.ts`
 
 ---
 
@@ -184,9 +184,9 @@ Property and its associated units exist in database with `VACANT` status ready f
 - **HTTP 409**: Duplicate unit number in the same property.
 
 ### Evidence
-- Frontend: `barivara-web/src/app/(dashboard)/properties/page.tsx`
-- Backend: `barivara-api/src/properties/properties.service.ts`
-- Backend: `barivara-api/src/units/units.service.ts`
+- Frontend: `apps/web/src/app/(dashboard)/properties/page.tsx`
+- Backend: `apps/api/src/properties/properties.service.ts`
+- Backend: `apps/api/src/units/units.service.ts`
 
 ---
 
@@ -204,7 +204,7 @@ Frontend URL: `/tenants` $\to$ "Add Tenant" Dialog
 ### Flow
 1. Landlord inputs Tenant Name, Phone, Email, Address, Emergency Contact, and Occupation.
 2. Landlord optionally attaches Tenant Profile Picture, Front NID, or Back NID:
-   - Frontend invokes `uploadFileDirectly()` (`barivara-web/src/lib/file-upload.ts`):
+   - Frontend invokes `uploadFileDirectly()` (`apps/web/src/lib/file-upload.ts`):
      1. Client calls `POST /api/v1/files/upload-url` with `{ category: TENANT_FRONT_NID, originalName, mimeType, size }`.
      2. Backend validates MIME/size, generates Supabase signed upload URL for bucket `tenant-documents`, and creates `Media` record in `PENDING` status.
      3. Client performs direct HTTP `PUT` of the file binary to the Supabase Storage URL.
@@ -225,9 +225,9 @@ Frontend URL: `/tenants` $\to$ "Add Tenant" Dialog
 Tenant profile saved with verified private media attachments.
 
 ### Evidence
-- Frontend: `barivara-web/src/lib/file-upload.ts`
-- Backend: `barivara-api/src/tenants/tenants.service.ts`
-- Storage: `barivara-api/src/files/storage/supabase-storage.service.ts`
+- Frontend: `apps/web/src/lib/file-upload.ts`
+- Backend: `apps/api/src/tenants/tenants.service.ts`
+- Storage: `apps/api/src/files/storage/supabase-storage.service.ts`
 
 ---
 
@@ -270,8 +270,8 @@ Agreement is `ACTIVE`, unit is `OCCUPIED`, and first month's invoice is generate
 - **HTTP 409**: Tenant already has an active lease (`ErrorCode.TENANT_ACTIVE_AGREEMENT_EXISTS`).
 
 ### Evidence
-- Frontend: `barivara-web/src/components/agreements/agreement-form-dialog.tsx`
-- Backend: `barivara-api/src/rental-agreements/rental-agreements.service.ts` (lines 40-140)
+- Frontend: `apps/web/src/components/agreements/agreement-form-dialog.tsx`
+- Backend: `apps/api/src/rental-agreements/rental-agreements.service.ts` (lines 40-140)
 
 ---
 
@@ -309,8 +309,8 @@ Frontend URL: `/rents` $\to$ `GenerateRentDialog`
 New invoice records generated idempotently without duplicate billing.
 
 ### Evidence
-- Frontend: `barivara-web/src/components/rents/generate-rent-dialog.tsx`
-- Backend: `barivara-api/src/monthly-rents/monthly-rents.service.ts` (lines 24-180)
+- Frontend: `apps/web/src/components/rents/generate-rent-dialog.tsx`
+- Backend: `apps/api/src/monthly-rents/monthly-rents.service.ts` (lines 24-180)
 
 ---
 
@@ -338,7 +338,7 @@ Frontend URL: `/rents` or `/payments` $\to$ "ভাড়া সংগ্রহ ক
    - Inserts `AuditLog` (`action: PAYMENT_CREATED`).
 5. Backend returns completed Payment record.
 6. Frontend displays success modal with a **"WhatsApp-এ রশিদ পাঠান"** (Send Receipt on WhatsApp) button.
-7. Clicking the button invokes `generateWhatsAppReceiptMessage()` (`barivara-web/src/lib/whatsapp-receipt.ts`), opening `https://wa.me/{phone}?text={encodedReceipt}` with a formatted Bengali receipt.
+7. Clicking the button invokes `generateWhatsAppReceiptMessage()` (`apps/web/src/lib/whatsapp-receipt.ts`), opening `https://wa.me/{phone}?text={encodedReceipt}` with a formatted Bengali receipt.
 
 ### APIs
 - `POST /api/v1/payments`
@@ -355,8 +355,8 @@ Payment ledger updated, invoice balance reduced, and WhatsApp receipt message re
 - **HTTP 400**: Rent invoice is already fully paid.
 
 ### Evidence
-- Frontend: `barivara-web/src/lib/whatsapp-receipt.ts`
-- Backend: `barivara-api/src/payments/payments.service.ts` (lines 35-130)
+- Frontend: `apps/web/src/lib/whatsapp-receipt.ts`
+- Backend: `apps/api/src/payments/payments.service.ts` (lines 35-130)
 
 ---
 
@@ -392,7 +392,7 @@ Frontend URL: `/payments` $\to$ Payment Row Actions $\to$ "বাতিল / র
 Payment marked `REVERSED`, invoice balance restored, audit trail preserved.
 
 ### Evidence
-- Backend: `barivara-api/src/payments/payments.service.ts` (lines 140-230)
+- Backend: `apps/api/src/payments/payments.service.ts` (lines 140-230)
 
 ---
 
@@ -431,5 +431,5 @@ Frontend URL: `/reports`
 Aggregated financial statement displayed on dashboard and downloaded as CSV.
 
 ### Evidence
-- Frontend: `barivara-web/src/app/(dashboard)/reports/page.tsx`
-- Backend: `barivara-api/src/reports/reports.service.ts`
+- Frontend: `apps/web/src/app/(dashboard)/reports/page.tsx`
+- Backend: `apps/api/src/reports/reports.service.ts`

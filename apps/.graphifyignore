@@ -1,0 +1,8 @@
+**/node_modules/**
+**/.next/**
+**/dist/**
+**/coverage/**
+**/graphify-out/**
+**/.env*
+**/package-lock.json
+**/public/**
