@@ -439,3 +439,9 @@ Aggregated financial statement displayed on dashboard and downloaded as CSV.
 ### Evidence
 - Frontend: `apps/web/src/app/(dashboard)/reports/page.tsx`
 - Backend: `apps/api/src/reports/reports.service.ts`
+
+## Ready to Share on WhatsApp
+
+Open **Ready to Share** in the sidebar and choose **Monthly Rents** or **Payment receipts**. The queue reads the saved ledger, so manually generated and scheduled invoices, as well as recorded payments, appear when the queue loads. Previously saved items are also available. Cancelled invoices and reversed payments are excluded.
+
+Select a draft, review the recipient and amounts, and choose Bangla or English. **Open WhatsApp** opens the tenant's chat with the prepared text when a valid phone number is available. Send from WhatsApp, then optionally mark the item as shared in BariVara. That mark is stored per account in the current browser and is a manual record of sharing.
