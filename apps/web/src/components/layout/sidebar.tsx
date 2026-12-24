@@ -14,6 +14,7 @@ import {
   RiWallet3Line,
   RiBarChartBoxLine,
   RiSettings4Line,
+  RiWhatsappLine,
   RiLogoutBoxRLine,
   RiCloseLine,
 } from '@remixicon/react';
@@ -72,6 +73,11 @@ export function Sidebar({
       title: t.payments,
       href: '/payments',
       icon: RiBankCardLine,
+    },
+    {
+      title: t.readyToShare,
+      href: '/ready-to-share',
+      icon: RiWhatsappLine,
     },
     {
       title: t.expenses,
