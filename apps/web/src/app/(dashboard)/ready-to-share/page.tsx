@@ -415,8 +415,8 @@ function ShareQueue({ ownerId }: { ownerId: string }) {
       <div className="flex flex-wrap gap-2">
         {([
           { id: 'invoices', label: en ? 'Rent payment notice' : 'ভাড়ার নোটিশ' },
-          { id: 'general', label: en ? 'General notice' : 'সাধারণ নোটিশ' },
           { id: 'payments', label: en ? 'Payment receipts' : 'পেমেন্টের রশিদ' },
+          { id: 'general', label: en ? 'General notice' : 'সাধারণ নোটিশ' },
         ] as const).map((tab) => (
           <Button
             key={tab.id}
@@ -499,7 +499,7 @@ function ShareQueue({ ownerId }: { ownerId: string }) {
                 id="general-category"
                 value={generalCategory}
                 onChange={(e) => setGeneralCategory(e.target.value as GeneralNoticeCategory)}
-                className="w-full rounded-lg border border-border-button-default bg-background-primary-default px-3 py-2 text-body-regular text-text-primary focus:border-accent-600 focus:outline-none focus:ring-2 focus:ring-accent-600/20"
+                className="w-full rounded-lg border border-border-button-default bg-background-primary-default px-3 py-2 text-base sm:text-sm text-text-primary focus:border-accent-600 focus:outline-none focus:ring-2 focus:ring-accent-600/20"
               >
                 {CATEGORY_OPTIONS.map((opt) => (
                   <option key={opt.value} value={opt.value}>
@@ -519,7 +519,7 @@ function ShareQueue({ ownerId }: { ownerId: string }) {
                   id="general-property"
                   value={selectedProperty?.id ?? ''}
                   onChange={(e) => setGeneralPropertyId(e.target.value)}
-                  className="w-full rounded-lg border border-border-button-default bg-background-primary-default px-3 py-2 text-body-regular text-text-primary focus:border-accent-600 focus:outline-none focus:ring-2 focus:ring-accent-600/20"
+                  className="w-full rounded-lg border border-border-button-default bg-background-primary-default px-3 py-2 text-base sm:text-sm text-text-primary focus:border-accent-600 focus:outline-none focus:ring-2 focus:ring-accent-600/20"
                 >
                   {propertiesQuery.data.map((prop) => (
                     <option key={prop.id} value={prop.id}>
@@ -542,7 +542,7 @@ function ShareQueue({ ownerId }: { ownerId: string }) {
                   value={generalRecipient}
                   onChange={(e) => setGeneralRecipient(e.target.value)}
                   placeholder={en ? 'All residents / tenants' : 'সকল ভাড়াটিয়া / বাসিন্দা'}
-                  className="w-full rounded-lg border border-border-button-default bg-background-primary-default px-3 py-2 text-body-regular text-text-primary placeholder:text-text-tertiary focus:border-accent-600 focus:outline-none focus:ring-2 focus:ring-accent-600/20"
+                  className="w-full rounded-lg border border-border-button-default bg-background-primary-default px-3 py-2 text-base sm:text-sm text-text-primary placeholder:text-text-tertiary focus:border-accent-600 focus:outline-none focus:ring-2 focus:ring-accent-600/20"
                 />
               </div>
 
@@ -555,7 +555,7 @@ function ShareQueue({ ownerId }: { ownerId: string }) {
                   type="date"
                   value={generalEffectiveDate}
                   onChange={(e) => setGeneralEffectiveDate(e.target.value)}
-                  className="w-full rounded-lg border border-border-button-default bg-background-primary-default px-3 py-2 text-body-regular text-text-primary focus:border-accent-600 focus:outline-none focus:ring-2 focus:ring-accent-600/20"
+                  className="w-full rounded-lg border border-border-button-default bg-background-primary-default px-3 py-2 text-base sm:text-sm text-text-primary focus:border-accent-600 focus:outline-none focus:ring-2 focus:ring-accent-600/20"
                 />
               </div>
             </div>
@@ -574,7 +574,7 @@ function ShareQueue({ ownerId }: { ownerId: string }) {
                 value={generalPhone}
                 onChange={(e) => setGeneralPhone(e.target.value)}
                 placeholder="01712-345678"
-                className="w-full rounded-lg border border-border-button-default bg-background-primary-default px-3 py-2 text-body-regular text-text-primary tabular-nums placeholder:text-text-tertiary focus:border-accent-600 focus:outline-none focus:ring-2 focus:ring-accent-600/20"
+                className="w-full rounded-lg border border-border-button-default bg-background-primary-default px-3 py-2 text-base sm:text-sm text-text-primary tabular-nums placeholder:text-text-tertiary focus:border-accent-600 focus:outline-none focus:ring-2 focus:ring-accent-600/20"
               />
             </div>
 
@@ -589,7 +589,7 @@ function ShareQueue({ ownerId }: { ownerId: string }) {
                 value={generalTitle}
                 onChange={(e) => setGeneralTitle(e.target.value)}
                 placeholder={en ? 'e.g. Updated main gate closing hours' : 'যেমন: প্রধান গেট বন্ধের নতুন সময়সূচি'}
-                className="w-full rounded-lg border border-border-button-default bg-background-primary-default px-3 py-2 text-body-regular text-text-primary placeholder:text-text-tertiary focus:border-accent-600 focus:outline-none focus:ring-2 focus:ring-accent-600/20"
+                className="w-full rounded-lg border border-border-button-default bg-background-primary-default px-3 py-2 text-base sm:text-sm text-text-primary placeholder:text-text-tertiary focus:border-accent-600 focus:outline-none focus:ring-2 focus:ring-accent-600/20"
               />
             </div>
 
@@ -608,7 +608,7 @@ function ShareQueue({ ownerId }: { ownerId: string }) {
                     ? 'Write the announcement, rule update, or instructions clearly…'
                     : 'ঘোষণা, নিয়মাবলি পরিবর্তন বা প্রয়োজনীয় নির্দেশনা বিস্তারিত লিখুন…'
                 }
-                className="w-full resize-y rounded-lg border border-border-button-default bg-background-primary-default px-3 py-2 text-body-regular text-text-primary placeholder:text-text-tertiary focus:border-accent-600 focus:outline-none focus:ring-2 focus:ring-accent-600/20"
+                className="w-full resize-y rounded-lg border border-border-button-default bg-background-primary-default px-3 py-2 text-base sm:text-sm leading-relaxed text-text-primary placeholder:text-text-tertiary focus:border-accent-600 focus:outline-none focus:ring-2 focus:ring-accent-600/20"
               />
             </div>
           </div>
@@ -871,7 +871,7 @@ function ShareQueue({ ownerId }: { ownerId: string }) {
                           ? 'Add payment instructions (e.g. bKash number), deadline reminder, or building notice…'
                           : 'বিকাশ নম্বর, পরিশোধের নির্দেশনা বা কোনো বিশেষ নোটিশ লিখুন…'
                       }
-                      className="w-full resize-y rounded-lg border border-border-button-default bg-background-primary-default px-3 py-2 text-body-regular text-text-primary placeholder:text-text-tertiary focus:border-accent-600 focus:outline-none focus:ring-2 focus:ring-accent-600/20"
+                      className="w-full resize-y rounded-lg border border-border-button-default bg-background-primary-default px-3 py-2 text-base sm:text-sm leading-relaxed text-text-primary placeholder:text-text-tertiary focus:border-accent-600 focus:outline-none focus:ring-2 focus:ring-accent-600/20"
                     />
                     <p className="text-caption-1-regular text-text-tertiary">
                       {en
