@@ -81,7 +81,7 @@ BariVara transforms this workflow into an auditable digital hub while preserving
 - **Owner Signature Snapshots**: Landlords upload an authorized digital signature that is snapshotted at payment time so historical receipts remain immutable.
 
 ### Security & Architecture Features
-- **Stateless JWT Authentication**: Secure access & refresh token rotation with token version revocation support.
+- **Device sessions**: Short-lived JWT access tokens, HttpOnly refresh cookies, and per-device or account-wide sign-out.
 - **Role-Based Access Control (RBAC)**: Enforced authorization guards (`OWNER`, `TENANT`, `ADMIN`) isolating property and tenant records by landlord.
 - **Argon2 Password Hashing**: State-of-the-art password hashing with strict complexity rules.
 - **Audit Logging**: Comprehensive tracking of financial events (`PAYMENT_CREATED`, `PAYMENT_REVERSED`, `RENT_GENERATED`).
@@ -166,7 +166,7 @@ All screenshots below represent the live application running in the local develo
 | **Document Generation** | **html-to-image**, **html2canvas**, **canvas-confetti** | High-DPI A4 receipt rendering, digital signature embedding |
 | **Backend Framework** | **NestJS 10.4.15** (Express Platform) | Modular architecture, controllers, services, guards, interceptors |
 | **Database & ORM** | **PostgreSQL 14+**, **Prisma ORM 5.22.0** | Relational data schema, type-safe queries, transaction isolation, migrations |
-| **Authentication** | **Passport.js**, **JWT**, **Argon2** | Stateless Bearer authentication, refresh token rotation, secure hashing |
+| **Authentication** | **Passport.js**, **JWT**, **Argon2** | Bearer access tokens, revocable device sessions, password hashing |
 | **Object Storage** | **Supabase Storage** | Secure presigned upload URLs for NID cards, property photos, and receipts |
 | **Email Service** | **Nodemailer (SMTP / Gmail)** | Delivery of 6-digit password reset OTP tokens |
 | **API Documentation** | **Swagger / OpenAPI 3.0** (`@nestjs/swagger`) | Auto-generated interactive API explorer available at `/api/docs` |

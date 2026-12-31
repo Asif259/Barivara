@@ -4,6 +4,7 @@ import { useAuthStore } from '../stores/auth-store';
 import { useLanguageStore } from '../stores/language-store';
 import {
   ApiResponse,
+  AuthResponseData,
   ApiErrorPayload,
   BulkCreateUnitsPayload,
   BulkCreateUnitsResult,
@@ -44,13 +45,27 @@ export function getApiErrorMessage(error: unknown, fallback: string): string {
   return fallback;
 }
 
-// Request Interceptor: Attach Token & Language
+type AuthRequest = InternalAxiosRequestConfig & { sessionVersion?: number; retried?: boolean };
+const sessionRoutes = new Set(['/auth/login', '/auth/register']);
+const sessionClient = axios.create({
+  baseURL: '/session',
+  headers: { 'X-Requested-With': 'BariVara' },
+  timeout: 15000,
+});
+
+// Attach the current access token and language.
 apiClient.interceptors.request.use(
-  (config: InternalAxiosRequestConfig) => {
-    // Auth token
-    const token = useAuthStore.getState().accessToken;
-    if (token && config.headers) {
-      config.headers.Authorization = `Bearer ${token}`;
+  (config: AuthRequest) => {
+    const state = useAuthStore.getState();
+    if (sessionRoutes.has(config.url ?? '')) {
+      config.baseURL = '/session';
+      config.headers.set('X-Requested-With', 'BariVara');
+    } else {
+      if (config.sessionVersion !== undefined && config.sessionVersion !== state.sessionVersion) {
+        throw new axios.CanceledError('Session changed');
+      }
+      config.sessionVersion = state.sessionVersion;
+      if (state.accessToken) config.headers.Authorization = `Bearer ${state.accessToken}`;
     }
 
     // Language header
@@ -64,105 +79,87 @@ apiClient.interceptors.request.use(
   (error) => Promise.reject(error)
 );
 
-// Response Interceptor: Handle Refresh Token and Standard Envelope
-let isRefreshing = false;
-let failedQueue: Array<{
-  resolve: (value?: unknown) => void;
-  reject: (reason?: unknown) => void;
-}> = [];
+let refreshInFlight: { version: number; promise: Promise<void> } | undefined;
 
-const processQueue = (error: unknown, token: string | null = null) => {
-  failedQueue.forEach((prom) => {
-    if (error) {
-      prom.reject(error);
-    } else {
-      prom.resolve(token);
-    }
-  });
-  failedQueue = [];
-};
+function refreshSession() {
+  const initial = useAuthStore.getState();
+  const version = initial.sessionVersion;
+  if (refreshInFlight?.version === version) return refreshInFlight.promise;
 
-apiClient.interceptors.response.use(
-  (response) => {
-    // Return standard data payload if wrapped
-    return response;
-  },
-  async (error: AxiosError<ApiErrorPayload>) => {
-    const originalRequest = error.config as (InternalAxiosRequestConfig & { _retry?: boolean }) | undefined;
-
-    if (!originalRequest) {
-      return Promise.reject(error);
-    }
-
-    // If 401 and not already retried
-    if (error.response?.status === 401 && !originalRequest._retry) {
-      // Don't retry if it's already the login, register or refresh endpoint
-      if (
-        originalRequest.url?.includes('/auth/login') ||
-        originalRequest.url?.includes('/auth/register') ||
-        originalRequest.url?.includes('/auth/refresh')
-      ) {
-        return Promise.reject(error);
+  const promise = sessionClient.post<ApiResponse<AuthResponseData>>('/auth/refresh', {})
+    .then(({ data }) => {
+      const state = useAuthStore.getState();
+      if (state.sessionVersion !== version) throw new axios.CanceledError('Session changed');
+      if (!data.success || !data.data?.accessToken || !data.data.user) {
+        throw new Error('Session response is incomplete');
       }
-
-      if (isRefreshing) {
-        return new Promise((resolve, reject) => {
-          failedQueue.push({ resolve, reject });
-        })
-          .then((token) => {
-            if (originalRequest.headers && token) {
-              originalRequest.headers.Authorization = `Bearer ${token}`;
-            }
-            return apiClient(originalRequest);
-          })
-          .catch((err) => Promise.reject(err));
+      if (!state.user || state.user.id !== data.data.user.id) {
+        state.setAuth(data.data.user, data.data);
+      } else {
+        state.setTokens(data.data.accessToken);
       }
-
-      originalRequest._retry = true;
-      isRefreshing = true;
-
-      const refreshToken = useAuthStore.getState().refreshToken;
-
-      if (!refreshToken) {
-        processQueue(error);
-        isRefreshing = false;
-        useAuthStore.getState().logout();
-        return Promise.reject(error);
+    })
+    .catch((error: unknown) => {
+      const state = useAuthStore.getState();
+      if (state.sessionVersion === version && axios.isAxiosError(error) && error.response?.status === 401) {
+        state.logout();
       }
+      throw error;
+    })
+    .finally(() => {
+      if (refreshInFlight?.promise === promise) refreshInFlight = undefined;
+    });
+  refreshInFlight = { version, promise };
+  return promise;
+}
 
-      try {
-        const refreshResponse = await axios.post<ApiResponse<{ accessToken: string; refreshToken?: string }>>(
-          `${API_URL}/auth/refresh`,
-          { refreshToken }
-        );
-
-        if (refreshResponse.data?.success && refreshResponse.data.data?.accessToken) {
-          const newAccessToken = refreshResponse.data.data.accessToken;
-          const newRefreshToken = refreshResponse.data.data.refreshToken || refreshToken;
-
-          useAuthStore.getState().setTokens(newAccessToken, newRefreshToken);
-
-          if (originalRequest.headers) {
-            originalRequest.headers.Authorization = `Bearer ${newAccessToken}`;
-          }
-
-          processQueue(null, newAccessToken);
-          return apiClient(originalRequest);
-        }
-
-        throw new Error('Token refresh response did not contain an access token.');
-      } catch (refreshErr) {
-        processQueue(refreshErr, null);
-        useAuthStore.getState().logout();
-        return Promise.reject(refreshErr);
-      } finally {
-        isRefreshing = false;
-      }
-    }
-
-    return Promise.reject(error);
+export async function restoreSession() {
+  if (useAuthStore.getState()._hasHydrated) return;
+  try {
+    localStorage.removeItem('barivara-auth');
+  } catch {
+    // The session works even when browser storage is unavailable.
   }
-);
+  try {
+    await refreshSession();
+  } catch {
+    // Public pages also load when there is no active session.
+  } finally {
+    useAuthStore.getState().setHasHydrated(true);
+  }
+}
+
+export async function signOut(everywhere = false) {
+  const initial = useAuthStore.getState();
+  try {
+    await sessionClient.post(everywhere ? '/auth/logout-all' : '/auth/logout', {});
+  } catch (error) {
+    if (axios.isAxiosError(error) && error.response?.status === 401) {
+      // An expired or revoked cookie cannot authorize account-wide logout.
+      await sessionClient.post('/auth/logout', {});
+      if (useAuthStore.getState().sessionVersion === initial.sessionVersion) initial.logout();
+    }
+    throw error;
+  }
+  if (useAuthStore.getState().sessionVersion === initial.sessionVersion) initial.logout();
+}
+
+apiClient.interceptors.response.use(undefined, async (error: AxiosError<ApiErrorPayload>) => {
+  const request = error.config as AuthRequest | undefined;
+  const state = useAuthStore.getState();
+  if (error.response?.status !== 401 || !request || request.retried ||
+      request.sessionVersion !== state.sessionVersion || !state.isAuthenticated) {
+    throw error;
+  }
+  request.retried = true;
+  if (request.headers.get('Authorization') === `Bearer ${state.accessToken}`) {
+    await refreshSession();
+  }
+  if (useAuthStore.getState().sessionVersion !== request.sessionVersion) {
+    throw new axios.CanceledError('Session changed');
+  }
+  return apiClient(request);
+});
 
 // Domain API methods keep transport details out of UI components.
 export const propertiesApi = {

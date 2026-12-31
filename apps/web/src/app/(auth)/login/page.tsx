@@ -1,7 +1,6 @@
 'use client';
 
 import React, { useState } from 'react';
-import { useRouter } from 'next/navigation';
 import Link from 'next/link';
 import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
@@ -25,7 +24,6 @@ const loginSchema = z.object({
 type LoginFormValues = z.infer<typeof loginSchema>;
 
 export default function LoginPage() {
-  const router = useRouter();
   const { language, setLanguage } = useLanguageStore();
   const t = useTranslation(language);
   const { setAuth } = useAuthStore();
@@ -52,10 +50,9 @@ export default function LoginPage() {
       });
 
       if (response.data.success && response.data.data) {
-        const { user, accessToken, refreshToken, tokenType, expiresIn } = response.data.data;
-        setAuth(user, { accessToken, refreshToken, tokenType, expiresIn });
+        const { user, accessToken, tokenType, expiresIn } = response.data.data;
+        setAuth(user, { accessToken, tokenType, expiresIn });
         toast.success(response.data.message || (language === 'bn' ? 'লগইন সফল হয়েছে!' : 'Login successful!'));
-        router.push('/dashboard');
       }
     } catch (error: unknown) {
       const errorMsg = getApiErrorMessage(

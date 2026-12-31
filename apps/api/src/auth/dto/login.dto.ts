@@ -22,5 +22,3 @@ export class LoginDto {
   @IsNotEmpty({ message: 'পাসওয়ার্ড আবশ্যক' })
   password: string;
 }
-
-export { RefreshTokenDto } from './refresh-token.dto';

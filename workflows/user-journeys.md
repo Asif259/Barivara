@@ -25,20 +25,20 @@ Frontend URL: `/register`
 5. Backend verifies uniqueness of email and phone in database table `users`.
 6. Backend hashes password using `argon2.hash()`.
 7. Backend inserts new record into `users` table with default `role: Role.OWNER` and logs an `AuditLog` entry (`action: AuditAction.CREATE`).
-8. Backend signs a short-lived Access Token (15m) and long-lived Refresh Token (30d) via `@nestjs/jwt`.
-9. Client receives standard envelope `{ success: true, data: { accessToken, refreshToken, user } }`.
-10. Client persists tokens in Zustand store `useAuthStore` (persisted to `localStorage`).
+8. The API creates a device session and signs an access and refresh token. The default lifetimes are 15 minutes and seven days.
+9. The response contains the access token and user. The refresh token is set in an HttpOnly cookie on the web app’s origin.
+10. The browser keeps the access token in memory and restores the session from the cookie on reload.
 11. UI displays success toast and redirects user to `/dashboard`.
 
 ### APIs
 - `POST /api/v1/auth/register`
 
 ### Data Involved
-- Tables: `users`, `audit_logs`
+- Tables: `users`, `auth_sessions`, `audit_logs`
 - DTOs: `RegisterDto`
 
 ### Success State
-User record created in database; tokens stored in client; user authenticated on `/dashboard`.
+The account is created and the user can access `/dashboard`.
 
 ### Failure States
 - **HTTP 400**: Missing both email and phone, or invalid password format.
@@ -58,7 +58,7 @@ User record created in database; tokens stored in client; user authenticated on 
 Registered Landlord
 
 ### Entry Point
-Frontend URL: `/login`
+Frontend URL: `/login`. The landing page offers **Sign In** and registration links to guests and **Dashboard** to users with a saved session. After the browser restores the session, authenticated visits to `/login` or `/register` are redirected to `/dashboard`.
 
 ### Preconditions
 - User account exists and `isActive === true`.
@@ -68,14 +68,14 @@ Frontend URL: `/login`
 2. Frontend validates form and submits `POST /api/v1/auth/login`.
 3. Backend checks rate limiting (10 req/min) and finds user by email or phone.
 4. Backend verifies password hash using `argon2.verify(user.passwordHash, password)`.
-5. Backend generates new JWT Access Token and Refresh Token, logs `AuditAction.LOGIN`.
-6. Client stores tokens in `auth-store`.
+5. The API creates a device session, signs both tokens, and logs `AuditAction.LOGIN`.
+6. The web origin receives the refresh cookie and the client keeps the access token in memory.
 7. **Subsequent API Requests**: `apiClient` Axios request interceptor injects `Authorization: Bearer <accessToken>`.
 8. **Automated Refresh on Expiration**:
    - When access token expires, backend returns HTTP 401.
-   - Axios response interceptor catches 401, queues pending requests, and calls `POST /api/v1/auth/refresh { refreshToken }`.
-   - Backend verifies refresh token, issues fresh tokens.
-   - Axios dequeues and retries original failed requests transparently.
+   - Axios shares one refresh request across pending requests through the same-origin `POST /session/auth/refresh` proxy.
+   - The API verifies the refresh cookie and live device session, then returns a fresh access token. The refresh cookie keeps its original expiry.
+   - Axios retries the requests once if the account session is still current.
 
 ### APIs
 - `POST /api/v1/auth/login`
@@ -83,14 +83,20 @@ Frontend URL: `/login`
 - `GET /api/v1/auth/me`
 
 ### Data Involved
-- Tables: `users`, `audit_logs`
+- Tables: `users`, `auth_sessions`, `audit_logs`
 
 ### Success State
-Valid session established; client seamlessly refreshed on token expiration.
+Valid session established; client seamlessly refreshed on token expiration. The web app clears its in-memory data cache when the account changes or the session ends. A pending refresh cannot restore a session after sign-out.
 
 ### Failure States
 - **HTTP 401**: Invalid credentials (`ErrorCode.AUTH_UNAUTHORIZED`).
-- **HTTP 401 on Refresh**: Invalid or expired refresh token $\to$ client logs out, clears localStorage, redirects to `/login`.
+- **HTTP 401 on Refresh**: If the session expires or is revoked, the client clears its in-memory session and redirects protected pages to `/login`.
+
+### Sign-out options
+
+- **Sign out on this device** revokes the current browser session, including its outstanding access tokens. Tabs that share the browser cookie share the session.
+- **Sign out everywhere** appears in the account menu and asks for confirmation. It revokes all sessions for the account, including the current one. Other devices return to the sign-in screen on their next authenticated request or reload.
+- Password changes and resets continue to invalidate previously issued sessions through the account token version.
 
 ### Evidence
 - Frontend: `apps/web/src/lib/api.ts` (lines 47-165)

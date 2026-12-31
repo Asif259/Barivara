@@ -34,6 +34,8 @@ import { ProductModuleItem, SupportedLocale } from '@/components/landing/landing
 import { FogHero } from '@/components/landing/fog-hero';
 import { SmoothScroll } from '@/components/landing/smooth-scroll';
 import { LandingDialog } from '@/components/landing/landing-dialog';
+import { useAuthHydrated, useIsAuthenticated } from '@/stores/auth-store';
+import { useTranslation } from '@/lib/translations';
 import s from '@/components/landing/landing.module.css';
 
 // Register GSAP plugins safely on client
@@ -94,6 +96,10 @@ export default function LandingPage() {
   const containerRef = useRef<HTMLDivElement>(null);
   const [locale, setLocale] = useState<SupportedLocale>('en');
   const isBn = locale === 'bn';
+  const hasHydrated = useAuthHydrated();
+  const isAuthenticated = useIsAuthenticated();
+  const dashboardLabel = useTranslation(locale).dashboard;
+  const accountHref = isAuthenticated ? '/dashboard' : '/register';
 
   // Dialogs. The module stays set after closing so content remains during the exit animation.
   const [activeModule, setActiveModule] = useState<ProductModuleItem>(PRODUCT_MODULES[0]);
@@ -349,7 +355,7 @@ export default function LandingPage() {
     <div ref={containerRef} className={`${s.page} ${isBn ? s.bn : ''} min-h-screen font-sans antialiased`}>
       <SmoothScroll />
 
-      <FogHero isBn={isBn} onToggleLocale={toggleLocale} onContact={openConsultation} />
+      <FogHero isBn={isBn} hasHydrated={hasHydrated} isAuthenticated={isAuthenticated} dashboardLabel={dashboardLabel} onToggleLocale={toggleLocale} onContact={openConsultation} />
 
       <main>
         {/* ─────────────────────────────────────────────────────────────
@@ -663,8 +669,8 @@ export default function LandingPage() {
                     : 'Built for landlords in Bangladesh managing 1–15 flats. Generate rent notices on the 1st, reconcile bKash payments, and send WhatsApp receipts in one click.'}
                 </p>
                 <div className="flex flex-wrap items-center gap-3 pt-2">
-                  <Link href="/register" className={`${s.pill} ${s.pillLight}`}>
-                    {isBn ? 'বিনামূল্যে শুরু করুন' : 'Get started free'}
+                  <Link href={accountHref} className={`${s.pill} ${s.pillLight}`} style={{ visibility: hasHydrated ? undefined : 'hidden' }}>
+                    {isAuthenticated ? dashboardLabel : isBn ? 'বিনামূল্যে শুরু করুন' : 'Get started free'}
                     <ArrowRight className="w-4 h-4" aria-hidden="true" />
                   </Link>
                   <button type="button" onClick={openConsultation} className={`${s.pill} ${s.pillGlass}`}>
@@ -856,8 +862,8 @@ export default function LandingPage() {
             <button type="button" onClick={closeModule} className={`${s.pill} ${s.pillGlass}`}>
               {isBn ? 'বন্ধ করুন' : 'Close'}
             </button>
-            <Link href="/register" className={`${s.pill} ${s.pillLight}`}>
-              {isBn ? m.ctaTextBn : m.ctaTextEn}
+            <Link href={accountHref} className={`${s.pill} ${s.pillLight}`} style={{ visibility: hasHydrated ? undefined : 'hidden' }}>
+              {isAuthenticated ? dashboardLabel : isBn ? m.ctaTextBn : m.ctaTextEn}
               <ArrowRight className="w-4 h-4" aria-hidden="true" />
             </Link>
           </div>

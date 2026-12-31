@@ -25,6 +25,14 @@ const nextConfig: NextConfig = {
       },
     ],
   },
+  async rewrites() {
+    const apiUrl = process.env.NEXT_PUBLIC_API_URL?.replace(/\/$/, "");
+    if (!apiUrl) return [];
+    return ["login", "register", "refresh", "logout", "logout-all"].map((action) => ({
+      source: `/session/auth/${action}`,
+      destination: `${apiUrl}/auth/${action}`,
+    }));
+  },
   async headers() {
     return [
       {

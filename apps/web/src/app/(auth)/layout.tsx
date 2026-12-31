@@ -1,12 +1,28 @@
-import React from 'react';
+'use client';
+
+import React, { useEffect } from 'react';
 import Image from 'next/image';
 import Link from 'next/link';
+import { usePathname, useRouter } from 'next/navigation';
+import { useAuthHydrated, useIsAuthenticated } from '@/stores/auth-store';
 
 export default function AuthLayout({
   children,
 }: {
   children: React.ReactNode;
 }) {
+  const pathname = usePathname();
+  const router = useRouter();
+  const hasHydrated = useAuthHydrated();
+  const isAuthenticated = useIsAuthenticated();
+  const isGuestPage = pathname === '/login' || pathname === '/register';
+
+  useEffect(() => {
+    if (isGuestPage && hasHydrated && isAuthenticated) {
+      router.replace('/dashboard');
+    }
+  }, [isGuestPage, hasHydrated, isAuthenticated, router]);
+
   return (
     <div className="min-h-screen bg-[#FAFAF9] flex flex-col justify-center py-12 px-4 sm:px-6 lg:px-8 selection:bg-[#12664F] selection:text-white">
       <div className="sm:mx-auto sm:w-full sm:max-w-md mb-8">
@@ -26,7 +42,7 @@ export default function AuthLayout({
 
       <div className="sm:mx-auto sm:w-full sm:max-w-md">
         <div className="bg-white py-8 px-6 sm:px-8 rounded-xl border border-[#E5E7EB] shadow-sm">
-          {children}
+          {isGuestPage && (!hasHydrated || isAuthenticated) ? null : children}
         </div>
       </div>
     </div>

@@ -18,35 +18,24 @@ export class JwtStrategy extends PassportStrategy(Strategy) {
     });
   }
 
-  async validate(payload: { sub: string; role: string; tokenVersion: number }) {
-    const user = await this.prisma.user.findUnique({
-      where: { id: payload.sub },
-      select: {
-        id: true,
-        name: true,
-        email: true,
-        phone: true,
-        role: true,
-        isActive: true,
-        tokenVersion: true,
-      },
-    });
-
-    if (!user || !user.isActive) {
-      throw new UnauthorizedException({
-        errorCode: ErrorCode.AUTH_UNAUTHORIZED,
-        message: 'ব্যবহারকারী পাওয়া যায়নি অথবা অ্যাকাউন্ট নিষ্ক্রিয় করা হয়েছে।',
-      });
-    }
-
-    // Token version check — reject tokens issued before a password change
-    if (payload.tokenVersion !== user.tokenVersion) {
+  async validate(payload: { sub: string; sid?: string; kind?: string; tokenVersion: number }) {
+    const session = payload.kind === 'access' && payload.sid
+      ? await this.prisma.authSession.findFirst({
+          where: {
+            id: payload.sid,
+            userId: payload.sub,
+            expiresAt: { gt: new Date() },
+            user: { isActive: true, deletedAt: null, tokenVersion: payload.tokenVersion },
+          },
+          select: { user: { select: { id: true, name: true, email: true, phone: true, role: true, isActive: true } } },
+        })
+      : null;
+    if (!session) {
       throw new UnauthorizedException({
         errorCode: ErrorCode.AUTH_UNAUTHORIZED,
         message: 'আপনার সেশন মেয়াদোত্তীর্ণ হয়েছে। অনুগ্রহ করে পুনরায় লগইন করুন।',
       });
     }
-
-    return user;
+    return session.user;
   }
 }

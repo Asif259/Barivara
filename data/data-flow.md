@@ -64,20 +64,21 @@ sequenceDiagram
     participant Email as SMTP Email (Nodemailer)
 
     User->>Web: Enter Email/Phone & Password
-    Web->>API: POST /api/v1/auth/login
+    Web->>API: POST /session/auth/login via same-origin proxy
     API->>DB: Query User by email or phone
     DB-->>API: Return User Record
     API->>API: Verify Password with argon2.verify()
     API->>API: Generate Access Token (15m) & Refresh Token (7d)
-    API-->>Web: Return { accessToken, refreshToken, user }
-    Web->>Web: Persist tokens in auth-store (localStorage)
+    API->>DB: Create device session
+    API-->>Web: Return access token and user, set HttpOnly refresh cookie
+    Web->>Web: Keep access token in memory
 
     Note over Web,API: Auto Token Refresh on HTTP 401
     Web->>API: Request protected route with expired access token
     API-->>Web: HTTP 401 Unauthorized
-    Web->>API: POST /api/v1/auth/refresh { refreshToken }
-    API->>API: Verify Refresh Token signature and tokenVersion
-    API-->>Web: Return { accessToken, newRefreshToken }
+    Web->>API: POST /session/auth/refresh with browser cookie
+    API->>API: Verify refresh token, current device session and account token version
+    API-->>Web: Return new access token and user
     Web->>API: Retry original request with new accessToken
 ```
 
