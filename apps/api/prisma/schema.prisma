@@ -116,6 +116,8 @@ model User {
   isActive        Boolean   @default(true)
   tokenVersion    Int       @default(0)
   signatureFileId String?
+  caretakerName String?
+  caretakerPhone String?
   autoBillingEnabled Boolean @default(false)
   autoBillingDay Int @default(1)
   autoBillingPreviousMonth Boolean @default(true)

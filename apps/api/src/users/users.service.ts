@@ -24,6 +24,8 @@ export class UsersService {
         role: true,
         isActive: true,
         signatureFileId: true,
+        caretakerName: true,
+        caretakerPhone: true,
         createdAt: true,
       },
     });
@@ -90,6 +92,8 @@ export class UsersService {
         role: true,
         isActive: true,
         signatureFileId: true,
+        caretakerName: true,
+        caretakerPhone: true,
         createdAt: true,
         updatedAt: true,
       },
@@ -112,7 +116,11 @@ export class UsersService {
 
     const updated = await this.prisma.user.update({
       where: { id: userId },
-      data: { name: trimmedName },
+      data: {
+        name: trimmedName,
+        ...(dto.caretakerName !== undefined && { caretakerName: dto.caretakerName?.trim() || null }),
+        caretakerPhone: dto.caretakerPhone,
+      },
       select: {
         id: true,
         name: true,
@@ -121,6 +129,8 @@ export class UsersService {
         role: true,
         isActive: true,
         signatureFileId: true,
+        caretakerName: true,
+        caretakerPhone: true,
         createdAt: true,
         updatedAt: true,
       },

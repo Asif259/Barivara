@@ -5,6 +5,7 @@ import {
   translatePaymentMethod,
   buildReceiptWhatsAppText,
   buildNoticeWhatsAppText,
+  buildGeneralNoticeWhatsAppText,
   getWhatsAppShareUrl,
 } from './whatsapp-receipt';
 
@@ -133,7 +134,73 @@ assert.match(noticeBn, /মোট ভাড়া: ৳২৫,০০০/);
 assert.match(noticeBn, /বর্তমান বকেয়া: ৳২৫,০০০/);
 assert.match(noticeBn, /পরিশোধের শেষ তারিখ: ১০ অক্টোবর, ২০২৬|পরিশোধের শেষ তারিখ: ১০ অক্টোবর ২০২৬/);
 
+const noticeWithNoteEn = buildNoticeWhatsAppText({
+  tenantName: 'Rahim Ahmed',
+  unitNumber: 'Flat 4B',
+  propertyName: 'Green Villa',
+  month: 10,
+  year: 2026,
+  totalAmount: 25000,
+  paidAmount: 0,
+  remainingAmount: 25000,
+  dueDate: '2026-10-10T00:00:00.000Z',
+  notice: 'Please send via bKash 01712-345678.',
+  isEn: true,
+});
+assert.match(noticeWithNoteEn, /Notice: Please send via bKash 01712-345678\./);
+
+const noticeWithNoteBn = buildNoticeWhatsAppText({
+  tenantName: 'মোঃ রাকিব হাসান',
+  unitNumber: '৪বি',
+  propertyName: 'সবুজ ভিলা',
+  month: 10,
+  year: 2026,
+  totalAmount: 25000,
+  paidAmount: 0,
+  remainingAmount: 25000,
+  dueDate: '2026-10-10T00:00:00.000Z',
+  notice: 'বিকাশ নম্বর ০১৭১২-৩৪৫৬৭৮ এ পাঠান।',
+  isEn: false,
+});
+assert.match(noticeWithNoteBn, /নোটিশ: বিকাশ নম্বর ০১৭১২-৩৪৫৬৭৮ এ পাঠান।/);
+
 console.log('✅ Rent notice message templates verified in English & Bangla.');
+
+// -------------------------------------------------------------
+// Test Suite 3b: General Notice WhatsApp Message
+// -------------------------------------------------------------
+console.log('\nTest Suite 3b: General Notice WhatsApp Message');
+
+const generalEn = buildGeneralNoticeWhatsAppText({
+  category: 'RULES',
+  title: 'Main Gate Closing Hours',
+  body: 'The main gate will be locked at 11:30 PM daily for security.',
+  propertyName: 'Green Villa',
+  effectiveDate: '2026-11-01T00:00:00.000Z',
+  ownerName: 'Kamrul Hasan',
+  isEn: true,
+});
+assert.match(generalEn, /Green Villa — Rules & Regulations/);
+assert.match(generalEn, /To: All Residents \/ Tenants/);
+assert.match(generalEn, /Effective Date: 01 November 2026/);
+assert.match(generalEn, /\*Main Gate Closing Hours\*/);
+assert.match(generalEn, /— Kamrul Hasan \(Management\)/);
+
+const generalBn = buildGeneralNoticeWhatsAppText({
+  category: 'MAINTENANCE',
+  title: 'পানির ট্যাংক পরিষ্কার',
+  body: 'আগামীকাল সকাল ১০টা থেকে দুপুর ১টা পর্যন্ত পানি সরবরাহ বন্ধ থাকবে।',
+  propertyName: 'সবুজ ভিলা',
+  recipientLabel: 'ফ্ল্যাট ৪বি',
+  ownerName: 'কামরুল হাসান',
+  isEn: false,
+});
+assert.match(generalBn, /সবুজ ভিলা — রক্ষণাবেক্ষণ নোটিশ/);
+assert.match(generalBn, /প্রাপক: ফ্ল্যাট ৪বি/);
+assert.match(generalBn, /\*পানির ট্যাংক পরিষ্কার\*/);
+assert.match(generalBn, /— কামরুল হাসান \(কর্তৃপক্ষ\)/);
+
+console.log('✅ General notice message templates verified in English & Bangla.');
 
 // -------------------------------------------------------------
 // Test Suite 4: Workflow 3 - Payment Receipt WhatsApp Message

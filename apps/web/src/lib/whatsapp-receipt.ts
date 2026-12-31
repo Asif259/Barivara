@@ -226,6 +226,7 @@ export interface NoticeWhatsAppTextParams {
   paidAmount?: number | string;
   remainingAmount: number | string;
   dueDate?: Date | string | null;
+  notice?: string | null;
   isEn: boolean;
 }
 
@@ -242,6 +243,7 @@ export function buildNoticeWhatsAppText({
   paidAmount = 0,
   remainingAmount,
   dueDate,
+  notice,
   isEn,
 }: NoticeWhatsAppTextParams): string {
   const bnMonths = [
@@ -294,6 +296,8 @@ export function buildNoticeWhatsAppText({
   const locationEn = [unitNumber ? `Unit: ${unitNumber}` : '', propertyName ? `(${propertyName})` : ''].filter(Boolean).join(' ');
   const locationBn = [unitNumber ? `ফ্ল্যাট: ${unitNumber}` : '', propertyName ? `(${propertyName})` : ''].filter(Boolean).join(' ');
 
+  const trimmedNotice = notice?.trim();
+
   if (isEn) {
     return [
       'BariVara Rent Payment Notice / Request',
@@ -304,6 +308,7 @@ export function buildNoticeWhatsAppText({
       Number(paidAmount) > 0 ? `Paid: ${formattedPaidEn}` : '',
       `Outstanding Due: ${formattedRemainingEn}`,
       `Payment Due Date: ${dueStringEn}`,
+      trimmedNotice ? `Notice: ${trimmedNotice}` : '',
       '',
       'Please arrange the payment before the due date. Thank you.',
     ].filter(Boolean).join('\n');
@@ -318,9 +323,102 @@ export function buildNoticeWhatsAppText({
     Number(paidAmount) > 0 ? `পরিশোধিত: ${formattedPaidBn}` : '',
     `বর্তমান বকেয়া: ${formattedRemainingBn}`,
     `পরিশোধের শেষ তারিখ: ${dueStringBn}`,
+    trimmedNotice ? `নোটিশ: ${trimmedNotice}` : '',
     '',
     'অনুগ্রহ করে শেষ তারিখের মধ্যে ভাড়া পরিশোধ করুন। ধন্যবাদ।',
   ].filter(Boolean).join('\n');
+}
+
+export type GeneralNoticeCategory = 'ANNOUNCEMENT' | 'RULES' | 'MAINTENANCE' | 'URGENT';
+
+export interface GeneralNoticeWhatsAppTextParams {
+  category: GeneralNoticeCategory;
+  title: string;
+  body: string;
+  propertyName?: string | null;
+  recipientLabel?: string | null;
+  effectiveDate?: Date | string | null;
+  ownerName?: string | null;
+  isEn: boolean;
+}
+
+const GENERAL_NOTICE_LABELS: Record<GeneralNoticeCategory, { en: string; bn: string }> = {
+  ANNOUNCEMENT: { en: 'Announcement', bn: 'ঘোষণা' },
+  RULES: { en: 'Rules & Regulations', bn: 'নিয়মাবলি ও বিধিমালা' },
+  MAINTENANCE: { en: 'Maintenance Notice', bn: 'রক্ষণাবেক্ষণ নোটিশ' },
+  URGENT: { en: 'Urgent Notice', bn: 'জরুরি নোটিশ' },
+};
+
+/**
+ * Generates localized WhatsApp message text for a General Notice (announcements, rules, maintenance, etc.).
+ */
+export function buildGeneralNoticeWhatsAppText({
+  category,
+  title,
+  body,
+  propertyName,
+  recipientLabel,
+  effectiveDate,
+  ownerName,
+  isEn,
+}: GeneralNoticeWhatsAppTextParams): string {
+  const bnMonths = [
+    'জানুয়ারি', 'ফেব্রুয়ারি', 'মার্চ', 'এপ্রিল', 'মে', 'জুন',
+    'জুলাই', 'আগস্ট', 'সেপ্টেম্বর', 'অক্টোবর', 'নভেম্বর', 'ডিসেম্বর',
+  ];
+  const enMonths = [
+    'January', 'February', 'March', 'April', 'May', 'June',
+    'July', 'August', 'September', 'October', 'November', 'December',
+  ];
+  const toBnDigits = (val: number | string) => {
+    const bnMap: Record<string, string> = {
+      '0': '০', '1': '১', '2': '২', '3': '৩', '4': '৪',
+      '5': '৫', '6': '৬', '7': '৭', '8': '৮', '9': '৯',
+    };
+    return val.toString().replace(/\d/g, (d) => bnMap[d] || d);
+  };
+
+  let dateStr = '';
+  if (effectiveDate) {
+    const d = new Date(effectiveDate);
+    if (!isNaN(d.getTime())) {
+      const day = d.getDate().toString().padStart(2, '0');
+      const yr = d.getFullYear();
+      const mIdx = d.getMonth();
+      dateStr = isEn
+        ? `${day} ${enMonths[mIdx]} ${yr}`
+        : `${toBnDigits(day)} ${bnMonths[mIdx]} ${toBnDigits(yr)}`;
+    }
+  }
+
+  const label = GENERAL_NOTICE_LABELS[category][isEn ? 'en' : 'bn'];
+  const cleanTitle = title.trim();
+  const cleanBody = body.trim();
+  const cleanRecipient = recipientLabel?.trim();
+
+  if (isEn) {
+    return [
+      `${propertyName ? `${propertyName} — ` : ''}${label}`,
+      cleanRecipient ? `To: ${cleanRecipient}` : 'To: All Residents / Tenants',
+      dateStr ? `Effective Date: ${dateStr}` : '',
+      '',
+      cleanTitle ? `*${cleanTitle}*` : '',
+      cleanBody,
+      '',
+      ownerName ? `— ${ownerName} (Management)` : '— Building Management',
+    ].filter((line, idx, arr) => line !== '' || (idx > 0 && arr[idx - 1] !== '')).join('\n').trim();
+  }
+
+  return [
+    `${propertyName ? `${propertyName} — ` : ''}${label}`,
+    cleanRecipient ? `প্রাপক: ${cleanRecipient}` : 'প্রাপক: সকল ভাড়াটিয়া / বাসিন্দা',
+    dateStr ? `কার্যকর তারিখ: ${dateStr}` : '',
+    '',
+    cleanTitle ? `*${cleanTitle}*` : '',
+    cleanBody,
+    '',
+    ownerName ? `— ${ownerName} (কর্তৃপক্ষ)` : '— ভবন কর্তৃপক্ষ',
+  ].filter((line, idx, arr) => line !== '' || (idx > 0 && arr[idx - 1] !== '')).join('\n').trim();
 }
 
 /**
