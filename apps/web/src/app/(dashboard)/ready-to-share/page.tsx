@@ -134,7 +134,7 @@ function prepareDraft(rent: MonthlyRent, payment?: Payment): PreparedDraft {
           paymentDate: payment.paymentDate,
           paymentMethod: payment.paymentMethod,
           transactionId: payment.transactionId,
-          receiptId: payment.id.slice(0, 8).toUpperCase(),
+          receiptId: payment.id.replace(/[^a-zA-Z0-9]/g, '').slice(0, 5).toUpperCase(),
         })
       : buildNoticeWhatsAppText({
           ...fields,
