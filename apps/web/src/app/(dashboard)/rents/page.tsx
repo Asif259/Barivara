@@ -6,7 +6,7 @@ import { apiClient, getApiErrorMessage } from '@/lib/api';
 import { useLanguageStore } from '@/stores/language-store';
 import { useTranslation } from '@/lib/translations';
 import { MonthlyRent, Property, ApiResponse, Payment } from '@/lib/types';
-import { formatCurrency, formatNumber, formatBnDate, getDefaultRentPeriod } from '@/lib/utils';
+import { formatCurrency, formatNumber, formatBnDate, getDefaultRentPeriod, sortByUnitNumber } from '@/lib/utils';
 import { PageHeader } from '@/components/ui/page-header';
 import { toast } from 'sonner';
 import { AlertDialog } from '@/components/base/modal/modal';
@@ -117,7 +117,7 @@ export default function MonthlyRentsPage() {
       if (propertyFilter) url += `&propertyId=${propertyFilter}`;
       if (search) url += `&search=${encodeURIComponent(search)}`;
       const res = await apiClient.get<ApiResponse<MonthlyRent[]>>(url);
-      return res.data?.data || [];
+      return sortByUnitNumber(res.data?.data || [], (r) => r.agreement?.unit?.unitNumber);
     },
   });
 

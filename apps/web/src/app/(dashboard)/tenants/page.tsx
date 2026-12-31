@@ -7,7 +7,7 @@ import { apiClient } from '@/lib/api';
 import { useLanguageStore } from '@/stores/language-store';
 import { useTranslation } from '@/lib/translations';
 import { Tenant, ApiResponse } from '@/lib/types';
-import { formatBnDate } from '@/lib/utils';
+import { formatBnDate, sortByUnitNumber } from '@/lib/utils';
 import { PageHeader } from '@/components/ui/page-header';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -67,7 +67,7 @@ export default function TenantsPage() {
     queryFn: async () => {
       const searchParam = search ? `&search=${encodeURIComponent(search)}` : '';
       const res = await apiClient.get<ApiResponse<Tenant[]>>(`/tenants?limit=50${searchParam}`);
-      return res.data?.data || [];
+      return sortByUnitNumber(res.data?.data || [], (tenant) => tenant.currentUnit?.unitNumber ?? tenant.agreements?.[0]?.unit?.unitNumber);
     },
   });
 
@@ -154,10 +154,11 @@ export default function TenantsPage() {
         <ResponsiveTableContainer>
           {/* Desktop Tabular View */}
           <div className="hidden md:block overflow-x-auto">
-            <Table className="min-w-[860px]">
+            <Table className="min-w-[980px]">
               <TableHeader>
                 <TableRow>
                   <TableHead className="min-w-[220px]">{t.tenantName}</TableHead>
+                  <TableHead align="left" className="min-w-[130px]">{isEn ? 'Flat / Unit' : 'ফ্ল্যাট / ইউনিট'}</TableHead>
                   <TableHead align="left" className="min-w-[140px]">{t.phone}</TableHead>
                   <TableHead align="left" className="min-w-[180px]">{t.email}</TableHead>
                   <TableHead align="left" className="min-w-[140px]">{t.occupation}</TableHead>
@@ -182,42 +183,51 @@ export default function TenantsPage() {
 
           {/* Mobile 2-Line Rows */}
           <div className="block md:hidden divide-y divide-separator-border">
-            {tenants.map((tenant) => (
-              <MobileDataRow
-                key={tenant.id}
-                onClick={() => setDetailTenant(tenant)}
-                showChevron
-                identity={
-                  <div className="flex items-center gap-2 min-w-0">
-                    <TenantAvatar
-                      profilePictureId={tenant.profilePictureId}
-                      name={tenant.name}
-                      size="sm"
-                    />
-                    <span className="truncate font-semibold text-sm text-text-primary">{tenant.name}</span>
-                  </div>
-                }
-                value={tenant.phone || '—'}
-                stateAndDetail={
-                  <>
-                    {tenant.occupation && <span>{tenant.occupation}</span>}
-                    {tenant.occupation && tenant.email && <span className="text-text-tertiary">·</span>}
-                    {tenant.email && <span className="truncate max-w-[140px]">{tenant.email}</span>}
-                    <span className="text-text-tertiary">·</span>
-                    <span>{formatBnDate(tenant.createdAt, language)}</span>
-                  </>
-                }
-                action={
-                  <div className="flex items-center gap-1" onClick={(e) => e.stopPropagation()}>
-                    <Link href={`/tenants/${tenant.id}`}>
-                      <Button size="sm" variant="outline" className="h-8 min-h-[38px] px-2 text-xs border-border-button-default">
-                        {isEn ? 'Profile' : 'প্রোফাইল'}
-                      </Button>
-                    </Link>
-                  </div>
-                }
-              />
-            ))}
+            {tenants.map((tenant) => {
+              const unitNumber = tenant.currentUnit?.unitNumber ?? tenant.agreements?.[0]?.unit?.unitNumber;
+              return (
+                <MobileDataRow
+                  key={tenant.id}
+                  onClick={() => setDetailTenant(tenant)}
+                  showChevron
+                  identity={
+                    <div className="flex items-center gap-2 min-w-0">
+                      <TenantAvatar
+                        profilePictureId={tenant.profilePictureId}
+                        name={tenant.name}
+                        size="sm"
+                      />
+                      <span className="truncate font-semibold text-sm text-text-primary">{tenant.name}</span>
+                    </div>
+                  }
+                  value={unitNumber || tenant.phone || '—'}
+                  stateAndDetail={
+                    <>
+                      {unitNumber && (
+                        <>
+                          <span>{tenant.phone || '—'}</span>
+                          <span className="text-text-tertiary">·</span>
+                        </>
+                      )}
+                      {tenant.occupation && <span>{tenant.occupation}</span>}
+                      {tenant.occupation && tenant.email && <span className="text-text-tertiary">·</span>}
+                      {tenant.email && <span className="truncate max-w-[140px]">{tenant.email}</span>}
+                      <span className="text-text-tertiary">·</span>
+                      <span>{formatBnDate(tenant.createdAt, language)}</span>
+                    </>
+                  }
+                  action={
+                    <div className="flex items-center gap-1" onClick={(e) => e.stopPropagation()}>
+                      <Link href={`/tenants/${tenant.id}`}>
+                        <Button size="sm" variant="outline" className="h-8 min-h-[38px] px-2 text-xs border-border-button-default">
+                          {isEn ? 'Profile' : 'প্রোফাইল'}
+                        </Button>
+                      </Link>
+                    </div>
+                  }
+                />
+              );
+            })}
           </div>
         </ResponsiveTableContainer>
       ) : (
@@ -254,9 +264,20 @@ export default function TenantsPage() {
 
             <div className="py-2">
               <DetailItem
+                label={isEn ? 'Current Flat / Unit' : 'বর্তমান ফ্ল্যাট / ইউনিট'}
+                value={
+                  (() => {
+                    const unitNumber = detailTenant.currentUnit?.unitNumber ?? detailTenant.agreements?.[0]?.unit?.unitNumber;
+                    const propertyName = detailTenant.currentProperty?.name ?? detailTenant.agreements?.[0]?.unit?.property?.name;
+                    if (!unitNumber) return '—';
+                    return propertyName ? `${unitNumber} (${propertyName})` : unitNumber;
+                  })()
+                }
+                highlight
+              />
+              <DetailItem
                 label={isEn ? 'Phone Number' : 'ফোন নম্বর'}
                 value={detailTenant.phone || '—'}
-                highlight
               />
               <DetailItem
                 label={isEn ? 'Email' : 'ইমেইল'}

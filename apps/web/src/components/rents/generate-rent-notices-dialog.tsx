@@ -5,7 +5,7 @@ import { useQuery } from '@tanstack/react-query';
 import { apiClient } from '@/lib/api';
 import { useLanguageStore } from '@/stores/language-store';
 import { MonthlyRent, Property, ApiResponse } from '@/lib/types';
-import { formatCurrency, formatBnDate } from '@/lib/utils';
+import { formatCurrency, formatBnDate, sortByUnitNumber } from '@/lib/utils';
 import {
   Dialog,
   DialogContent,
@@ -99,10 +99,10 @@ export function GenerateRentNoticesDialog({
 
   const filteredInvoices = React.useMemo(() => {
     if (!rentInvoices) return [];
-    if (unpaidOnly) {
-      return rentInvoices.filter((r) => Number(r.remainingAmount) > 0);
-    }
-    return rentInvoices;
+    const list = unpaidOnly
+      ? rentInvoices.filter((r) => Number(r.remainingAmount) > 0)
+      : rentInvoices;
+    return sortByUnitNumber(list, (r) => r.agreement?.unit?.unitNumber);
   }, [rentInvoices, unpaidOnly]);
 
   const handleQuickWhatsApp = (rentItem: MonthlyRent) => {

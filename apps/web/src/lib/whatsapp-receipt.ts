@@ -163,7 +163,8 @@ export function buildReceiptWhatsAppText({
   const formattedAmountBn = formatCurrency(amount, 'bn');
   const formattedAmountEn = formatCurrency(amount, 'en');
 
-  const refTag = receiptId ? (receiptId.startsWith('#') ? receiptId : `#${receiptId}`) : '-';
+  const cleanReceiptId = receiptId ? receiptId.replace(/[^a-zA-Z0-9]/g, '').slice(0, 5).toUpperCase() : '';
+  const refTag = cleanReceiptId ? `#${cleanReceiptId}` : '-';
 
   let paymentDateFormattedEn = '';
   let paymentDateFormattedBn = '';

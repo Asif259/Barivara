@@ -198,6 +198,8 @@ export interface Tenant {
   notes?: string | null;
   isActive: boolean;
   createdAt: string;
+  currentProperty?: { id: string; name: string } | null;
+  currentUnit?: { id: string; unitNumber: string } | null;
   updatedAt: string;
   agreements?: RentalAgreement[];
 }

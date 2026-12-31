@@ -12,6 +12,7 @@ import {
   RiPhoneLine,
   RiMailLine,
   RiBriefcaseLine,
+  RiHome4Line,
   RiEditLine,
   RiDeleteBinLine,
   RiExternalLinkLine,
@@ -28,6 +29,8 @@ interface TenantRowProps {
 export function TenantRow({ tenant, language, onEdit, onDelete, onPreview }: TenantRowProps) {
   const isEn = language === 'en';
   const { data: imageUrl } = useFileDownloadUrl(tenant.profilePictureId);
+  const currentUnitNumber = tenant.currentUnit?.unitNumber ?? tenant.agreements?.[0]?.unit?.unitNumber;
+  const currentPropertyName = tenant.currentProperty?.name ?? tenant.agreements?.[0]?.unit?.property?.name;
 
   return (
     <TableRow>
@@ -49,6 +52,23 @@ export function TenantRow({ tenant, language, onEdit, onDelete, onPreview }: Ten
             </p>
           </div>
         </div>
+      </TableCell>
+      <TableCell align="left" className="min-w-[130px] whitespace-nowrap">
+        {currentUnitNumber ? (
+          <div className="flex items-center gap-1.5">
+            <RiHome4Line className="size-3.5 shrink-0 text-accent-600" />
+            <div className="min-w-0">
+              <p className="text-caption-1-semibold text-text-primary tabular-nums">{currentUnitNumber}</p>
+              {currentPropertyName && (
+                <p className="truncate max-w-[140px] text-[11px] text-text-tertiary" title={currentPropertyName}>
+                  {currentPropertyName}
+                </p>
+              )}
+            </div>
+          </div>
+        ) : (
+          <span className="text-caption-1-semibold text-text-tertiary">—</span>
+        )}
       </TableCell>
       <TableCell align="left" className="text-caption-1-semibold text-text-secondary whitespace-nowrap">
         <span className="inline-flex items-center gap-1.5">

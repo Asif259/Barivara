@@ -432,7 +432,10 @@ export class PaymentsService {
         where,
         skip: query.skip,
         take: query.take,
-        orderBy: buildOrderBy(query.sortBy, PAYMENT_SORT_FIELDS, query.sortOrder, { paymentDate: 'desc' }),
+        orderBy: buildOrderBy(query.sortBy, PAYMENT_SORT_FIELDS, query.sortOrder, [
+          { monthlyRent: { agreement: { unit: { unitNumber: 'asc' } } } },
+          { paymentDate: 'desc' },
+        ]),
 include: {
             monthlyRent: {
               include: {

@@ -263,7 +263,7 @@ export const RentDocument = forwardRef<HTMLDivElement, RentDocumentProps>(
     ];
 
     const getMonthLabel = (m?: number | null, y?: number | null) => {
-      if (!m) return '-';
+      if (!m) return '—';
       const monthName = isEn
         ? enMonths[m - 1] || String(m)
         : bnMonths[m - 1] || String(m);
@@ -272,7 +272,7 @@ export const RentDocument = forwardRef<HTMLDivElement, RentDocumentProps>(
     };
 
     const translatePaymentMethod = (method?: string | null) => {
-      if (!method) return '-';
+      if (!method) return '—';
       if (!isEn) {
         const map: Record<string, string> = {
           CASH: 'নগদ (Cash)',
@@ -297,6 +297,12 @@ export const RentDocument = forwardRef<HTMLDivElement, RentDocumentProps>(
       return map[method] || method;
     };
 
+    const formatShortRef = (rawId?: string | number | null): string => {
+      if (rawId === null || rawId === undefined) return '';
+      const cleaned = String(rawId).replace(/[^a-zA-Z0-9]/g, '').toUpperCase();
+      return cleaned.slice(0, 5);
+    };
+
     const user = useAuthStore((state) => state.user);
     const t = (en: string, bn: string) => (isEn ? en : bn);
     const green = '#105746',
@@ -312,6 +318,7 @@ export const RentDocument = forwardRef<HTMLDivElement, RentDocumentProps>(
       fontSize: 12,
       color: '#50645e',
       fontWeight: 500,
+      lineHeight: 1.4,
     };
     const receipt = props.mode === 'payment-receipt';
     const general = props.mode === 'general-notice';
@@ -321,6 +328,7 @@ export const RentDocument = forwardRef<HTMLDivElement, RentDocumentProps>(
         ? t('Money receipt', 'টাকা প্রাপ্তির রসিদ')
         : t('Rent payment notice', 'ভাড়া পরিশোধের নোটিশ');
     const id = receipt ? props.receiptId : props.noticeId;
+    const shortId = formatShortRef(id);
     const date = receipt
       ? props.paymentDate
       : general
@@ -360,9 +368,9 @@ export const RentDocument = forwardRef<HTMLDivElement, RentDocumentProps>(
           fontFamily: docFontFamily,
           fontSize: 14,
           lineHeight: 1.55,
-          overflowWrap: 'anywhere',
+          overflowWrap: 'break-word',
           fontVariantNumeric: 'tabular-nums',
-          padding: '0 30px 18px',
+          padding: '0 30px 26px',
         }}
       >
         <div
@@ -390,59 +398,106 @@ export const RentDocument = forwardRef<HTMLDivElement, RentDocumentProps>(
             loading="eager"
             style={{ borderRadius: 10 }}
           />
-          <div style={{ flex: 1 }}>
-            <div style={{ fontSize: 21, fontWeight: 750, color: green }}>
+          <div style={{ flex: 1, minWidth: 0 }}>
+            <div
+              style={{
+                fontSize: 20,
+                fontWeight: 700,
+                lineHeight: 1.25,
+                letterSpacing: isEn ? '-0.01em' : 0,
+                color: green,
+                textWrap: 'balance',
+              }}
+            >
               {property?.name || 'BariVara'}
             </div>
-            <div style={label}>{property?.address}</div>
+            {property?.address && (
+              <div style={{ ...label, marginTop: 2, textWrap: 'pretty' }}>
+                {property.address}
+              </div>
+            )}
           </div>
-          <div style={{ ...label, textAlign: 'right' }}>
+          <div style={{ ...label, textAlign: 'right', whiteSpace: 'nowrap' }}>
             {receipt
               ? t('Payment date', 'পরিশোধের তারিখ')
               : t('Issue date', 'প্রকাশের তারিখ')}
-            <div style={{ fontSize: 14, color: '#172f29' }}>
+            <div
+              style={{
+                fontSize: 14,
+                fontWeight: 500,
+                color: '#172f29',
+                marginTop: 2,
+              }}
+            >
               {date ? formatBnDate(date, language) : '—'}
             </div>
           </div>
         </header>
-        <div style={{ ...row, margin: '16px 0', alignItems: 'center' }}>
+        <div style={{ ...row, margin: '18px 0 16px', alignItems: 'center' }}>
           <h2
-            style={{ fontSize: 24, fontWeight: 750, color: green, margin: 0 }}
+            style={{
+              fontSize: 24,
+              fontWeight: 700,
+              lineHeight: 1.2,
+              letterSpacing: isEn ? '-0.015em' : 0,
+              color: green,
+              margin: 0,
+              textWrap: 'balance',
+            }}
           >
             {title}
           </h2>
-          {id != null && (
-            <div style={{ ...label, maxWidth: 210, textAlign: 'right' }}>
-              {t('Ref.', 'নং')} {id}
+          {shortId && (
+            <div
+              style={{
+                ...label,
+                textAlign: 'right',
+                whiteSpace: 'nowrap',
+                color: '#172f29',
+                fontWeight: 600,
+              }}
+            >
+              <span style={{ color: '#50645e', fontWeight: 500 }}>
+                {t('Ref.', 'নং')}{' '}
+              </span>
+              <bdi>{shortId}</bdi>
             </div>
           )}
         </div>
         <div style={row}>
-          <div>
+          <div style={{ minWidth: 0 }}>
             <div style={label}>
               {general ? t('To', 'প্রাপক') : t('Tenant', 'ভাড়াটিয়া')}
             </div>
-            <strong style={{ fontSize: 16 }}>
-              {general
-                ? props.recipientLabel ||
-                  tenantName ||
-                  t('All residents', 'সকল বাসিন্দা')
-                : tenantName || '—'}
-            </strong>{' '}
-            {toBnNum(tenantPhone)}
+            <div style={{ marginTop: 2 }}>
+              <strong style={{ fontSize: 16, fontWeight: 600, lineHeight: 1.35 }}>
+                {general
+                  ? props.recipientLabel ||
+                    tenantName ||
+                    t('All residents', 'সকল বাসিন্দা')
+                  : tenantName || '—'}
+              </strong>
+              {tenantPhone && (
+                <span style={{ ...label, marginLeft: 8 }}>
+                  <bdi>{toBnNum(tenantPhone)}</bdi>
+                </span>
+              )}
+            </div>
           </div>
           {unit && (
-            <div style={{ textAlign: 'right' }}>
+            <div style={{ textAlign: 'right', whiteSpace: 'nowrap' }}>
               <div style={label}>{t('Unit', 'ফ্ল্যাট')}</div>
-              <strong>{toBnNum(unit.unitNumber)}</strong>
+              <strong style={{ fontSize: 15, fontWeight: 600 }}>
+                <bdi>{toBnNum(unit.unitNumber)}</bdi>
+              </strong>
             </div>
           )}
         </div>
         {general ? (
           <section
             style={{
-              minHeight: 310,
-              marginTop: 24,
+              minHeight: 300,
+              marginTop: 22,
               borderTop: rule,
               paddingTop: 16,
             }}
@@ -451,42 +506,60 @@ export const RentDocument = forwardRef<HTMLDivElement, RentDocumentProps>(
               style={{
                 ...row,
                 color: props.category === 'URGENT' ? rust : green,
+                fontSize: 13,
                 fontWeight: 600,
+                lineHeight: 1.4,
               }}
             >
-              {
+              <span>
                 {
-                  URGENT: t('Urgent', 'জরুরি'),
-                  RULES: t('House rules', 'বাড়ির নিয়মাবলি'),
-                  MAINTENANCE: t('Maintenance', 'রক্ষণাবেক্ষণ'),
-                  ANNOUNCEMENT: t('Announcement', 'ঘোষণা'),
-                }[props.category]
-              }
+                  {
+                    URGENT: t('Urgent', 'জরুরি'),
+                    RULES: t('House rules', 'বাড়ির নিয়মাবলি'),
+                    MAINTENANCE: t('Maintenance', 'রক্ষণাবেক্ষণ'),
+                    ANNOUNCEMENT: t('Announcement', 'ঘোষণা'),
+                  }[props.category]
+                }
+              </span>
               {props.effectiveDate && (
-                <span>
+                <span style={{ whiteSpace: 'nowrap' }}>
                   {t('Effective from', 'কার্যকর হবে')}{' '}
-                  {formatBnDate(props.effectiveDate, language)}
+                  <bdi>{formatBnDate(props.effectiveDate, language)}</bdi>
                 </span>
               )}
             </div>
-            <h3 style={{ fontSize: 19, fontWeight: 700, margin: '14px 0' }}>
+            <h3
+              style={{
+                fontSize: 18,
+                fontWeight: 700,
+                lineHeight: 1.3,
+                margin: '14px 0 12px',
+                textWrap: 'balance',
+              }}
+            >
               {t('Subject', 'বিষয়')}: {props.title}
             </h3>
             <div
-              style={{ whiteSpace: 'pre-wrap', fontSize: 15, lineHeight: 1.85 }}
+              style={{
+                whiteSpace: 'pre-wrap',
+                fontSize: 15,
+                lineHeight: 1.65,
+                maxWidth: '68ch',
+                textWrap: 'pretty',
+              }}
             >
               {props.body}
             </div>
           </section>
         ) : (
           <>
-            <div style={{ ...row, margin: '12px 0 18px' }}>
+            <div style={{ ...row, margin: '14px 0 18px' }}>
               <div>
                 {props.month && (
                   <>
                     <span style={label}>{t('Rent period', 'ভাড়ার মাস')}</span>
-                    <div>
-                      <b>{getMonthLabel(props.month, props.year)}</b>
+                    <div style={{ fontWeight: 600 }}>
+                      {getMonthLabel(props.month, props.year)}
                     </div>
                   </>
                 )}
@@ -497,16 +570,17 @@ export const RentDocument = forwardRef<HTMLDivElement, RentDocumentProps>(
                     ? t('Payment method', 'পরিশোধের মাধ্যম')
                     : t('Due date', 'শেষ তারিখ')}
                 </div>
-                <b style={{ color: accent }}>
+                <strong style={{ color: accent, fontWeight: 600 }}>
                   {receipt
                     ? translatePaymentMethod(props.paymentMethod)
                     : props.dueDate
                       ? formatBnDate(props.dueDate, language)
                       : '—'}
-                </b>
+                </strong>
                 {receipt && props.transactionId && (
                   <div style={label}>
-                    {t('Transaction', 'লেনদেন')} · {props.transactionId}
+                    {t('Transaction', 'লেনদেন')} ·{' '}
+                    <bdi>{props.transactionId}</bdi>
                   </div>
                 )}
               </div>
@@ -517,7 +591,8 @@ export const RentDocument = forwardRef<HTMLDivElement, RentDocumentProps>(
                   style={{
                     ...row,
                     background: '#eff4f1',
-                    padding: '7px 12px',
+                    padding: '8px 12px',
+                    fontSize: 13,
                     fontWeight: 600,
                   }}
                 >
@@ -530,7 +605,7 @@ export const RentDocument = forwardRef<HTMLDivElement, RentDocumentProps>(
                       key={name}
                       style={{
                         ...row,
-                        padding: '6px 12px',
+                        padding: '7px 12px',
                         borderBottom: rule,
                       }}
                     >
@@ -542,7 +617,7 @@ export const RentDocument = forwardRef<HTMLDivElement, RentDocumentProps>(
               </>
             )}
             {props.totalAmount != null && (
-              <div style={{ ...row, padding: '9px 12px 3px', fontWeight: 700 }}>
+              <div style={{ ...row, padding: '10px 12px 4px', fontWeight: 700 }}>
                 <span>{t('Total bill', 'মোট বিল')}</span>
                 <span>{money(props.totalAmount)}</span>
               </div>
@@ -567,7 +642,7 @@ export const RentDocument = forwardRef<HTMLDivElement, RentDocumentProps>(
                 alignItems: 'center',
                 borderLeft: '4px solid ' + accent,
                 background: receipt ? '#e5f5ec' : '#fff1e7',
-                padding: '10px 12px',
+                padding: '10px 14px',
                 fontSize: 16,
                 fontWeight: 700,
                 color: accent,
@@ -578,14 +653,23 @@ export const RentDocument = forwardRef<HTMLDivElement, RentDocumentProps>(
                   ? t('Amount received', 'গৃহীত টাকা')
                   : t('Amount payable', 'প্রদেয় টাকা')}
               </span>
-              <span style={{ fontSize: 23 }}>{money(amount)}</span>
+              <span style={{ fontSize: 22, lineHeight: 1.2 }}>
+                {money(amount)}
+              </span>
             </div>
-            <div style={{ marginTop: 10 }}>
+            <div style={{ marginTop: 10, lineHeight: 1.5, textWrap: 'pretty' }}>
               <span style={label}>{t('In words', 'কথায়')}: </span>
               {takaWords(amount, isEn)}
             </div>
             {note && (
-              <div style={{ whiteSpace: 'pre-wrap', marginTop: 12 }}>
+              <div
+                style={{
+                  whiteSpace: 'pre-wrap',
+                  marginTop: 12,
+                  lineHeight: 1.6,
+                  textWrap: 'pretty',
+                }}
+              >
                 {note}
               </div>
             )}
@@ -596,41 +680,44 @@ export const RentDocument = forwardRef<HTMLDivElement, RentDocumentProps>(
             ...row,
             alignItems: 'flex-end',
             marginTop: 28,
-            paddingBottom: 14,
+            paddingBottom: 12,
             borderBottom: '2px solid ' + green,
           }}
         >
-          <div style={{ fontSize: 13 }}>
+          <div style={{ fontSize: 13, lineHeight: 1.6 }}>
             {ownerPhone && (
               <div>
                 <span style={label}>{t('Owner', 'মালিক')} · </span>
-                {toBnNum(ownerPhone)}
+                <bdi>{toBnNum(ownerPhone)}</bdi>
               </div>
             )}
             {caretaker && (
               <div>
                 <span style={label}>{t('Caretaker', 'কেয়ারটেকার')} · </span>
-                {caretaker}
+                <bdi>{caretaker}</bdi>
               </div>
             )}
           </div>
           <div style={{ textAlign: 'center', minWidth: 155, maxWidth: 240 }}>
-            {signatureUrl && (
+            {signatureUrl ? (
               <Image
                 src={signatureUrl}
-                alt=""
+                alt={t('Owner signature', 'মালিকের স্বাক্ষর')}
                 width={145}
                 height={48}
                 unoptimized
                 loading="eager"
-                style={{ objectFit: 'contain', height: 48, margin: '0 auto' }}
+                style={{ objectFit: 'contain', height: 48, margin: '0 auto 4px' }}
               />
+            ) : (
+              <div style={{ height: 30 }} />
             )}
             <div
               style={{
-                borderTop: signatureUrl ? rule : undefined,
-                paddingTop: 4,
+                borderTop: rule,
+                paddingTop: 5,
                 fontWeight: 600,
+                lineHeight: 1.35,
               }}
             >
               {ownerName}

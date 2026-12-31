@@ -406,7 +406,7 @@ export function PaymentReceiptDialog({
       month: monthlyRent?.month,
       year: monthlyRent?.year,
       amount: effectivePayment.amount,
-      receiptId: (effectivePayment.id || '').substring(0, 8).toUpperCase(),
+      receiptId: (effectivePayment.id || '').replace(/[^a-zA-Z0-9]/g, '').substring(0, 5).toUpperCase(),
       paymentDate: effectivePayment.paymentDate,
       paymentMethod: effectivePayment.paymentMethod,
       transactionId: effectivePayment.transactionId,

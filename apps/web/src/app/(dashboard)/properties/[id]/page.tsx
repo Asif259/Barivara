@@ -9,7 +9,7 @@ import { propertiesApi, unitsApi } from '@/lib/api';
 import { useLanguageStore } from '@/stores/language-store';
 import { useTranslation } from '@/lib/translations';
 import { Unit } from '@/lib/types';
-import { formatCurrency } from '@/lib/utils';
+import { formatCurrency, sortByUnitNumber } from '@/lib/utils';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
 import { Skeleton } from '@/components/ui/skeleton';
@@ -96,7 +96,7 @@ export default function PropertyDetailPage() {
     queryKey: ['property-units', propertyId],
     queryFn: async () => {
       const res = await unitsApi.listByProperty(propertyId);
-      return res.data?.data || [];
+      return sortByUnitNumber(res.data?.data || [], (u) => u.unitNumber);
     },
     enabled: !!propertyId,
   });

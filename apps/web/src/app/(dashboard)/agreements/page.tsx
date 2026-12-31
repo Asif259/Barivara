@@ -8,7 +8,7 @@ import { apiClient } from '@/lib/api';
 import { useLanguageStore } from '@/stores/language-store';
 import { useTranslation } from '@/lib/translations';
 import { RentalAgreement, Property, ApiResponse } from '@/lib/types';
-import { formatCurrency, formatNumber, formatBnDate } from '@/lib/utils';
+import { formatCurrency, formatNumber, formatBnDate, sortByUnitNumber } from '@/lib/utils';
 import { PageHeader } from '@/components/ui/page-header';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -92,13 +92,15 @@ export default function AgreementsPage() {
 
   const visibleAgreements = useMemo(() => {
     const term = search.trim().toLowerCase();
-    if (!term) return agreements || [];
-    return (agreements || []).filter((agreement) => [
-      agreement.tenant?.name,
-      agreement.tenant?.phone,
-      agreement.unit?.unitNumber,
-      agreement.unit?.property?.name,
-    ].some((value) => value?.toLowerCase().includes(term)));
+    const list = !term
+      ? agreements || []
+      : (agreements || []).filter((agreement) => [
+          agreement.tenant?.name,
+          agreement.tenant?.phone,
+          agreement.unit?.unitNumber,
+          agreement.unit?.property?.name,
+        ].some((value) => value?.toLowerCase().includes(term)));
+    return sortByUnitNumber(list, (a) => a.unit?.unitNumber);
   }, [agreements, search]);
 
   const handleEndAgreement = async (id: string, tenantName: string) => {

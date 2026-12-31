@@ -7,7 +7,7 @@ import { apiClient } from '@/lib/api';
 import { useLanguageStore } from '@/stores/language-store';
 import { useTranslation } from '@/lib/translations';
 import { Payment, Property, ApiResponse } from '@/lib/types';
-import { formatCurrency, formatNumber, formatBnDate } from '@/lib/utils';
+import { formatCurrency, formatNumber, formatBnDate, sortByUnitNumber } from '@/lib/utils';
 import { PageHeader } from '@/components/ui/page-header';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -116,17 +116,19 @@ export default function PaymentsPage() {
 
   const visiblePayments = useMemo(() => {
     const term = search.trim().toLowerCase();
-    if (!term) return payments || [];
-    return (payments || []).filter((payment) =>
-      [
-        payment.monthlyRent?.agreement?.tenant?.name,
-        payment.monthlyRent?.agreement?.tenant?.phone,
-        payment.monthlyRent?.agreement?.unit?.unitNumber,
-        payment.monthlyRent?.agreement?.unit?.property?.name,
-        payment.transactionId,
-        payment.note,
-      ].some((value) => value?.toLowerCase().includes(term))
-    );
+    const list = !term
+      ? payments || []
+      : (payments || []).filter((payment) =>
+          [
+            payment.monthlyRent?.agreement?.tenant?.name,
+            payment.monthlyRent?.agreement?.tenant?.phone,
+            payment.monthlyRent?.agreement?.unit?.unitNumber,
+            payment.monthlyRent?.agreement?.unit?.property?.name,
+            payment.transactionId,
+            payment.note,
+          ].some((value) => value?.toLowerCase().includes(term))
+        );
+    return sortByUnitNumber(list, (p) => p.monthlyRent?.agreement?.unit?.unitNumber);
   }, [payments, search]);
 
   const handleViewReceipt = (payment: Payment) => {

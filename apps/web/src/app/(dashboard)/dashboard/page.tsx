@@ -7,7 +7,7 @@ import { apiClient } from '@/lib/api';
 import { useLanguageStore } from '@/stores/language-store';
 import { useTranslation } from '@/lib/translations';
 import { DashboardOverview, MonthlyRent, Property, ApiResponse } from '@/lib/types';
-import { formatCurrency, formatNumber, formatBnDate } from '@/lib/utils';
+import { formatCurrency, formatNumber, formatBnDate, sortByUnitNumber } from '@/lib/utils';
 import { StatCard } from '@/components/ui/stat-card';
 import { StatusBadge } from '@/components/ui/status-badge';
 import { Button } from '@/components/ui/button';
@@ -90,7 +90,7 @@ export default function DashboardPage() {
     queryFn: async () => {
       const queryParam = selectedPropertyId ? `?propertyId=${selectedPropertyId}&limit=10` : '?limit=10';
       const res = await apiClient.get<ApiResponse<MonthlyRent[]>>(`/monthly-rents/outstanding${queryParam}`);
-      return res.data?.data || [];
+      return sortByUnitNumber(res.data?.data || [], (r) => r.agreement?.unit?.unitNumber);
     },
   });
 

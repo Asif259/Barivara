@@ -225,7 +225,7 @@ const receiptEn = buildReceiptWhatsAppText({
 assert.match(receiptEn, /BariVara Rent Payment Receipt/);
 assert.match(receiptEn, /Tenant: Rahim Ahmed/);
 assert.match(receiptEn, /Unit: Flat 4B \(Green Villa\)/);
-assert.match(receiptEn, /Receipt No: #6ED6FEF3/);
+assert.match(receiptEn, /Receipt No: #6ED6F/);
 assert.match(receiptEn, /Rent Month: October 2026/);
 assert.match(receiptEn, /Amount Paid: ৳25,500/);
 assert.match(receiptEn, /Payment Date: 25 October 2026/);
@@ -267,7 +267,7 @@ const receiptBn = buildReceiptWhatsAppText({
 assert.match(receiptBn, /বাড়িভাড়া — মানি রিসিট \(পেমেন্ট নিশ্চিতকরণ\)/);
 assert.match(receiptBn, /ভাড়াটিয়া: মোঃ রাকিব হাসান/);
 assert.match(receiptBn, /ফ্ল্যাট: ৪বি \(সবুজ ভিলা\)/);
-assert.match(receiptBn, /রশিদ নং: #6ED6FEF3/);
+assert.match(receiptBn, /রশিদ নং: #6ED6F/);
 assert.match(receiptBn, /ভাড়ার মাস: অক্টোবর ২০২৬/);
 assert.match(receiptBn, /পরিশোধিত পরিমাণ: ৳২৫,৫০০/);
 assert.match(receiptBn, /পরিশোধের তারিখ: ২৫ অক্টোবর ২০২৬/);
@@ -287,7 +287,7 @@ assert.ok(urlWithPhone.startsWith('https://wa.me/8801712345678?text='));
 assert.ok(!urlWithPhone.includes('+8801712345678'));
 assert.ok(!urlWithPhone.includes(' ')); // All spaces must be URL-encoded (%20)
 assert.ok(urlWithPhone.includes(encodeURIComponent('BariVara Rent Payment Receipt')));
-assert.ok(urlWithPhone.includes(encodeURIComponent('Receipt No: #6ED6FEF3')));
+assert.ok(urlWithPhone.includes(encodeURIComponent('Receipt No: #6ED6F')));
 assert.ok(urlWithPhone.includes(encodeURIComponent('Amount Paid: ৳25,500')));
 
 const urlWithoutPhone = getWhatsAppShareUrl(null, noticeEn);

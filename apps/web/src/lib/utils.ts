@@ -74,3 +74,36 @@ export function getDefaultRentPeriod(referenceDate: Date = new Date()): { year: 
   return { year: calYear, month: calMonth - 1 };
 }
 
+const BN_TO_EN_DIGITS: Record<string, string> = {
+  '০': '0', '১': '1', '২': '2', '৩': '3', '৪': '4',
+  '৫': '5', '৬': '6', '৭': '7', '৮': '8', '৯': '9',
+};
+
+function normalizeUnitNumber(value?: string | null): string {
+  if (!value) return '';
+  return value.replace(/[০-৯]/g, (d) => BN_TO_EN_DIGITS[d] || d).trim();
+}
+
+/**
+ * Compares two flat/unit numbers in natural ascending order (e.g. 1A, 1B, 2A, 10A or 101, 102, 201, 1001).
+ * Supports both English and Bengali numerals. Items without a unit number sort last.
+ */
+export function compareUnitNumbers(a?: string | null, b?: string | null): number {
+  const normA = normalizeUnitNumber(a);
+  const normB = normalizeUnitNumber(b);
+  if (!normA && !normB) return 0;
+  if (!normA) return 1;
+  if (!normB) return -1;
+  return normA.localeCompare(normB, 'en', { numeric: true, sensitivity: 'base' });
+}
+
+/**
+ * Returns a new array sorted in natural ascending order by flat/unit number.
+ */
+export function sortByUnitNumber<T>(
+  items: readonly T[],
+  getUnitNumber: (item: T) => string | null | undefined,
+): T[] {
+  return [...items].sort((a, b) => compareUnitNumbers(getUnitNumber(a), getUnitNumber(b)));
+}
+
