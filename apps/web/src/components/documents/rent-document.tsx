@@ -638,13 +638,6 @@ export const RentDocument = forwardRef<HTMLDivElement, RentDocumentProps>(
             <div style={label}>{t('Property owner', 'বাড়ির মালিক')}</div>
           </div>
         </footer>
-        <div style={{ ...row, ...label, paddingTop: 8 }}>
-          <span>
-            {t('Prepared with', 'প্রস্তুত করেছে')}{' '}
-            <b style={{ color: green }}>BariVara</b>
-          </span>
-          <span>{title}</span>
-        </div>
       </div>
     );
   },
