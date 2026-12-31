@@ -10,7 +10,7 @@
 - **Why it appears to have been made**: Provides full control over credentials, phone/email login identifiers, token expiration policies, audit logging, and eliminates vendor lock-in to Supabase auth client SDKs.
 - **Current implementation**: 
   - Password hashing with `argon2`.
-  - JWT Access Token (default 15m) + Refresh Token (default 30d).
+  - JWT Access Token (default 15m) + Refresh Token (default 7d).
   - Validated by `JwtAuthGuard` and `JwtStrategy` in `apps/api/src/common/guards/`.
   - Frontend auto-refreshes tokens via Axios response interceptors in `apps/web/src/lib/api.ts`.
 - **Files/components affected**:
@@ -20,7 +20,7 @@
   - `apps/web/src/lib/api.ts`
   - `apps/web/src/stores/auth-store.ts`
 - **Known trade-offs**: 
-  - Requires maintaining custom password reset, refresh token rotation, and rate-limiting logic on the backend.
+  - Requires maintaining custom password reset, device session revocation, and rate-limiting logic on the backend.
   - Supabase client cannot rely on `auth.uid()` for Row Level Security policies.
 - **Evidence/source in project**: 
   - `apps/api/src/auth/auth.service.ts`

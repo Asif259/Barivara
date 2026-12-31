@@ -22,7 +22,7 @@ export default function DashboardLayout({
   const [isSidebarExpanded, setIsSidebarExpanded] = useState(false);
 
   useEffect(() => {
-    // Only redirect once Zustand has finished rehydrating from localStorage.
+    // Wait for the session cookie check before redirecting.
     if (hasHydrated && !isAuthenticated) {
       router.replace('/login');
     }

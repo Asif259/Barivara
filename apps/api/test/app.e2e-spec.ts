@@ -82,6 +82,7 @@ describe('BariVara Core Milestone Flow (e2e)', () => {
   it('2. POST /api/v1/auth/register should register Owner A', async () => {
     const res = await request(app.getHttpServer())
       .post('/api/v1/auth/register')
+      .set('X-Requested-With', 'BariVara')
       .send({
         name: 'Asif Test Owner',
         email: 'e2e.owner@barivara.com',
@@ -97,6 +98,7 @@ describe('BariVara Core Milestone Flow (e2e)', () => {
       // If user exists, login
       const loginRes = await request(app.getHttpServer())
         .post('/api/v1/auth/login')
+        .set('X-Requested-With', 'BariVara')
         .send({
           identifier: 'e2e.owner@barivara.com',
           password: 'Password123!',
@@ -300,6 +302,7 @@ describe('BariVara Core Milestone Flow (e2e)', () => {
     // Register User B
     const userBRes = await request(app.getHttpServer())
       .post('/api/v1/auth/register')
+      .set('X-Requested-With', 'BariVara')
       .send({
         name: 'User B',
         email: 'user.b@barivara.com',
@@ -312,6 +315,7 @@ describe('BariVara Core Milestone Flow (e2e)', () => {
     } else {
       const loginB = await request(app.getHttpServer())
         .post('/api/v1/auth/login')
+        .set('X-Requested-With', 'BariVara')
         .send({ identifier: 'user.b@barivara.com', password: 'Password123!' });
       userBToken = loginB.body.data.accessToken;
     }
@@ -672,6 +676,50 @@ describe('BariVara Core Milestone Flow (e2e)', () => {
     expect(final.status === 'CANCELLED' ? final.payments.length : Number(final.paidAmount)).toBe(
       final.status === 'CANCELLED' ? 0 : 100,
     );
+  });
+
+  it('revokes one device or all devices and protects the refresh cookie', async () => {
+    const server = app.getHttpServer();
+    const login = () => request(server).post('/api/v1/auth/login')
+      .set('X-Requested-With', 'BariVara')
+      .send({ identifier: 'e2e.owner@barivara.com', password: 'Password123!' }).expect(200);
+    const first = await login();
+    const second = await login();
+    const cookie = (response: typeof first) => (response.headers['set-cookie'] as unknown as string[])[0];
+    const firstCookie = cookie(first).split(';')[0];
+    const secondCookie = cookie(second).split(';')[0];
+    expect(firstCookie).not.toEqual(secondCookie);
+    expect(cookie(first)).toMatch(/HttpOnly/i);
+    expect(cookie(first)).toMatch(/SameSite=Strict/i);
+    expect(first.body.data.refreshToken).toBeUndefined();
+
+    const sessionPost = (action: string, sessionCookie: string) =>
+      request(server).post('/api/v1/auth/' + action)
+        .set('X-Requested-With', 'BariVara').set('Cookie', sessionCookie);
+    const profile = (response: typeof first) => request(server).get('/api/v1/auth/me')
+      .set('Authorization', 'Bearer ' + response.body.data.accessToken);
+
+    await request(server).post('/api/v1/auth/refresh').set('Cookie', secondCookie).expect(403);
+    await sessionPost('refresh', '').send({ refreshToken: secondCookie }).expect(401);
+    const refreshed = await sessionPost('refresh', secondCookie).expect(200);
+    expect(refreshed.body.data.user.id).toBe(second.body.data.user.id);
+    expect(refreshed.body.data.refreshToken).toBeUndefined();
+
+    const signedOut = await sessionPost('logout', firstCookie).expect(200);
+    expect(cookie(signedOut)).toMatch(/^(__Host-)?bv-refresh=;/);
+    await sessionPost('refresh', firstCookie).expect(401);
+    await profile(first).expect(401);
+    await profile(second).expect(200);
+    await sessionPost('refresh', secondCookie).expect(200);
+
+    const third = await login();
+    await sessionPost('logout-all', secondCookie).expect(200);
+    await profile(second).expect(401);
+    await profile(third).expect(401);
+    await sessionPost('refresh', secondCookie).expect(401);
+    await sessionPost('refresh', cookie(third).split(';')[0]).expect(401);
+    await request(server).get('/api/v1/auth/me').set('Authorization', 'Bearer ' + userBToken).expect(200);
+    await profile(await login()).expect(200);
   });
 
 });

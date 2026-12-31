@@ -1,3 +1,4 @@
+import { ConfigService } from '@nestjs/config';
 import { Test, TestingModule } from '@nestjs/testing';
 import { beforeEach, describe, expect, it, jest } from '@jest/globals';
 import { AuthController } from './auth.controller';
@@ -22,7 +23,10 @@ const mockAuthService = {
 };
 
 // Fake request object
-const mockReq = { ip: '127.0.0.1', socket: { remoteAddress: '127.0.0.1' }, headers: {} };
+const mockReq = { ip: '127.0.0.1', socket: { remoteAddress: '127.0.0.1' }, headers: { 'x-requested-with': 'BariVara', cookie: '__Host-bv-refresh=refresh.token.here' } };
+
+const mockRes = { cookie: jest.fn(), clearCookie: jest.fn() };
+const refresh = { token: 'refresh.token.here', expiresAt: new Date() };
 
 describe('AuthController', () => {
   let controller: AuthController;
@@ -32,7 +36,10 @@ describe('AuthController', () => {
 
     const module: TestingModule = await Test.createTestingModule({
       controllers: [AuthController],
-      providers: [{ provide: AuthService, useValue: mockAuthService }],
+      providers: [
+        { provide: AuthService, useValue: mockAuthService },
+        { provide: ConfigService, useValue: { get: () => 'production' } },
+      ],
     })
       // Override guards — we test auth service in auth.service.spec.ts
       .overrideGuard(JwtAuthGuard).useValue({ canActivate: () => true })
@@ -49,10 +56,13 @@ describe('AuthController', () => {
     it('delegates to authService.register and returns its result', async () => {
       const dto = { name: 'টেস্ট', email: 'test@example.com', password: 'pass123' };
       const expected = { message: 'অ্যাকাউন্ট সফলভাবে তৈরি হয়েছে', data: { user: {}, accessToken: 'token' } };
-      mockAuthService.register.mockResolvedValue(expected as never);
+      mockAuthService.register.mockResolvedValue({ ...expected, refresh } as never);
 
-      const result = await controller.register(dto as any, mockReq as any);
-      expect(result).toBe(expected);
+      const result = await controller.register(dto as any, mockReq as any, mockRes as any);
+      expect(result).toEqual(expected);
+      expect(mockRes.cookie).toHaveBeenCalledWith('__Host-bv-refresh', refresh.token, {
+        httpOnly: true, secure: true, sameSite: 'strict', path: '/', expires: refresh.expiresAt,
+      });
       expect(mockAuthService.register).toHaveBeenCalledWith(
         dto,
         expect.any(String), // ipAddress
@@ -68,10 +78,13 @@ describe('AuthController', () => {
     it('delegates to authService.login with IP and user-agent', async () => {
       const dto = { identifier: 'test@example.com', password: 'pass123' };
       const expected = { message: 'লগইন সফল হয়েছে', data: { accessToken: 'token' } };
-      mockAuthService.login.mockResolvedValue(expected as never);
+      mockAuthService.login.mockResolvedValue({ ...expected, refresh } as never);
 
-      const result = await controller.login(dto as any, mockReq as any);
-      expect(result).toBe(expected);
+      const result = await controller.login(dto as any, mockReq as any, mockRes as any);
+      expect(result).toEqual(expected);
+      expect(mockRes.cookie).toHaveBeenCalledWith('__Host-bv-refresh', refresh.token, {
+        httpOnly: true, secure: true, sameSite: 'strict', path: '/', expires: refresh.expiresAt,
+      });
       expect(mockAuthService.login).toHaveBeenCalledWith(dto, '127.0.0.1', undefined);
     });
   });
@@ -81,13 +94,12 @@ describe('AuthController', () => {
   // =========================================================================
   describe('POST /auth/refresh', () => {
     it('delegates to authService.refresh', async () => {
-      const dto = { refreshToken: 'refresh.token.here' };
       const expected = { message: 'টোকেন নবায়ন', data: { accessToken: 'new.token' } };
       mockAuthService.refresh.mockResolvedValue(expected as never);
 
-      const result = await controller.refresh(dto);
+      const result = await controller.refresh(mockReq as any);
       expect(result).toBe(expected);
-      expect(mockAuthService.refresh).toHaveBeenCalledWith(dto);
+      expect(mockAuthService.refresh).toHaveBeenCalledWith(refresh.token);
     });
   });
 
@@ -95,13 +107,15 @@ describe('AuthController', () => {
   // logout
   // =========================================================================
   describe('POST /auth/logout', () => {
-    it('delegates to authService.logout with current user id', async () => {
-      const user = { id: 'user-1', role: 'OWNER' };
+    it('revokes the cookie session and clears the cookie', async () => {
       mockAuthService.logout.mockResolvedValue({ message: 'লগআউট সফল', data: null } as never);
 
-      const result = await controller.logout(user as any, mockReq as any);
-      expect(mockAuthService.logout).toHaveBeenCalledWith('user-1', expect.any(String), undefined);
+      const result = await controller.logout(mockReq as any, mockRes as any);
+      expect(mockAuthService.logout).toHaveBeenCalledWith(refresh.token, false, expect.any(String), undefined);
       expect(result.message).toBe('লগআউট সফল');
+      expect(mockRes.clearCookie).toHaveBeenCalledWith('__Host-bv-refresh', {
+        httpOnly: true, secure: true, sameSite: 'strict', path: '/',
+      });
     });
   });
 

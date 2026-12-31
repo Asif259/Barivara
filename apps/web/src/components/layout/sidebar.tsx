@@ -3,7 +3,7 @@
 import React from 'react';
 import Link from 'next/link';
 import Image from 'next/image';
-import { usePathname, useRouter } from 'next/navigation';
+import { usePathname } from 'next/navigation';
 import {
   RiDashboardLine,
   RiBuildingLine,
@@ -20,7 +20,8 @@ import {
 } from '@remixicon/react';
 import { useLanguageStore } from '@/stores/language-store';
 import { useTranslation } from '@/lib/translations';
-import { useAuthStore } from '@/stores/auth-store';
+import { useAuthUser } from '@/stores/auth-store';
+import { useSignOut } from '@/hooks/use-sign-out';
 import { ThemeToggle } from '@/components/application/theme/theme-toggle';
 import { cx } from '@/utils/cx';
 
@@ -36,10 +37,10 @@ export function Sidebar({
   expanded?: boolean;
 }) {
   const pathname = usePathname();
-  const router = useRouter();
   const { language } = useLanguageStore();
   const t = useTranslation(language);
-  const { logout, user } = useAuthStore();
+  const user = useAuthUser();
+  const handleLogout = useSignOut();
 
   const isExpanded = isMobile || expanded;
 
@@ -250,10 +251,7 @@ export function Sidebar({
         </div>
 
         <button
-          onClick={() => {
-            logout();
-            router.replace('/login');
-          }}
+          onClick={() => void handleLogout()}
           title={!isExpanded ? t.logout : undefined}
           className="relative flex items-center h-10 w-full rounded-xl text-body-medium font-medium text-text-error-primary bg-background-tertiary-error hover:opacity-90 transition-opacity cursor-pointer overflow-hidden group"
         >

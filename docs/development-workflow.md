@@ -72,6 +72,9 @@ Recommended repository setup after the workflow is pushed:
 
 Until the variable and hosting branches are configured, CI runs normally and production promotion is skipped. The workflow verifies migration history against a disposable database. Apply pending production migrations through the existing controlled release procedure before promoting a release that requires them. Phase 1 includes the additive tenant image migration `20261223060000_add_tenant_image_columns`. Roll forward with a tested fix or use the hosting provider's previous deployment recovery mechanism if a release fails.
 
+For the device-session release, apply the additive `20270101000000_auth_sessions` migration through the controlled production migration procedure before promotion. Coordinate the Hostinger API and Vercel web releases because both use the new session contract. Existing users sign in again once after the release. Verify the web origin sets the production refresh cookie and that sign-out on one device leaves another device signed in until account-wide sign-out.
+
+
 For Phase 2 monthly billing, apply migration `20261223090000_add_monthly_billing_preferences` before deploying the API. Set `RENT_MONTHLY_AUTOMATION_ENABLED=true` in the Hostinger API environment when ready to run scheduled invoices. Each owner then enables billing in Rents → Billing schedule. See [scheduled tasks](../workflows/scheduled-tasks.md) for the timing and retry rules.
 
 

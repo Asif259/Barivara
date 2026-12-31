@@ -14,7 +14,6 @@ import { PrismaService } from '../prisma/prisma.service';
 import { EmailService } from '../email/email.service';
 import { RegisterDto } from './dto/register.dto';
 import { LoginDto } from './dto/login.dto';
-import { RefreshTokenDto } from './dto/login.dto';
 import { ChangePasswordDto } from './dto/change-password.dto';
 import { ForgotPasswordDto } from './dto/forgot-password.dto';
 import { VerifyOtpDto } from './dto/verify-otp.dto';
@@ -105,7 +104,7 @@ export class AuthService {
       },
     });
 
-    const tokens = await this.generateTokens(user.id, user.role, 0);
+    const tokens = await this.createSession(user.id, user.role, 0);
 
     // Audit log — no PII (email/phone) in metadata to minimise data in audit trail
     await this.prisma.auditLog.create({
@@ -121,10 +120,11 @@ export class AuthService {
     });
 
     return {
+      refresh: tokens.refresh,
       message: 'অ্যাকাউন্ট সফলভাবে তৈরি হয়েছে',
       data: {
         user,
-        ...tokens,
+        ...tokens.data,
       },
     };
   }
@@ -174,7 +174,7 @@ export class AuthService {
       });
     }
 
-    const tokens = await this.generateTokens(user.id, user.role, user.tokenVersion);
+    const tokens = await this.createSession(user.id, user.role, user.tokenVersion);
 
     // Audit log
     await this.prisma.auditLog.create({
@@ -190,6 +190,7 @@ export class AuthService {
     });
 
     return {
+      refresh: tokens.refresh,
       message: 'লগইন সফল হয়েছে',
       data: {
         user: {
@@ -201,76 +202,86 @@ export class AuthService {
           caretakerPhone: user.caretakerPhone,
           signatureFileId: user.signatureFileId,
           role: user.role,
+          isActive: user.isActive,
+          createdAt: user.createdAt,
         },
-        ...tokens,
+        ...tokens.data,
       },
     };
   }
 
-  async refresh(dto: RefreshTokenDto) {
-    try {
-      const refreshSecret = this.configService.getOrThrow<string>('jwt.refreshSecret');
-
-      const payload = await this.jwtService.verifyAsync(dto.refreshToken, {
-        secret: refreshSecret,
-      });
-
-      const user = await this.prisma.user.findUnique({
-        where: { id: payload.sub },
-      });
-
-      if (!user || !user.isActive || user.deletedAt) {
-        throw new UnauthorizedException({
-          errorCode: ErrorCode.AUTH_UNAUTHORIZED,
-          message: 'টোকেন অবৈধ বা মেয়াদোত্তীর্ণ।',
+  private async resolveSession(token: string | undefined) {
+    let payload: { sub: string; sid: string; tokenVersion: number; kind: string } | undefined;
+    if (token) {
+      try {
+        payload = await this.jwtService.verifyAsync(token, {
+          secret: this.configService.getOrThrow<string>('jwt.refreshSecret'),
         });
+      } catch {
+        return null;
       }
+    }
+    if (!payload?.sid || payload.kind !== 'refresh') return null;
 
-      // Check tokenVersion — reject if the token was issued before a version bump
-      if (payload.tokenVersion !== user.tokenVersion) {
-        throw new UnauthorizedException({
-          errorCode: ErrorCode.AUTH_UNAUTHORIZED,
-          message: 'টোকেন অবৈধ বা মেয়াদোত্তীর্ণ।',
-        });
-      }
+    const session = await this.prisma.authSession.findFirst({
+      where: {
+        id: payload.sid,
+        userId: payload.sub,
+        expiresAt: { gt: new Date() },
+        user: { isActive: true, deletedAt: null, tokenVersion: payload.tokenVersion },
+      },
+    });
+    return session ? { ...session, tokenVersion: payload.tokenVersion } : null;
+  }
 
-      const tokens = await this.generateTokens(user.id, user.role, user.tokenVersion);
-
-      return {
-        message: 'টোকেন সফলভাবে নবায়ন করা হয়েছে',
-        data: tokens,
-      };
-    } catch {
+  async refresh(token: string | undefined) {
+    const session = await this.resolveSession(token);
+    if (!session) {
       throw new UnauthorizedException({
         errorCode: ErrorCode.AUTH_UNAUTHORIZED,
         message: 'টোকেন অবৈধ বা মেয়াদোত্তীর্ণ।',
       });
     }
+    const { data: user } = await this.getProfile(session.userId);
+    const tokens = await this.signAccess(user.id, user.role, session.tokenVersion, session.id);
+    return { message: 'টোকেন সফলভাবে নবায়ন করা হয়েছে', data: { user, ...tokens } };
   }
 
-  async logout(userId: string, ipAddress?: string, userAgent?: string) {
-    if (userId) {
-      // Invalidate active tokens by incrementing tokenVersion
-      await this.prisma.user.update({
-        where: { id: userId },
-        data: { tokenVersion: { increment: 1 } },
-      });
-
-      await this.prisma.auditLog.create({
-        data: {
-          userId,
-          action: AuditAction.LOGOUT,
-          entityType: 'User',
-          entityId: userId,
-          ipAddress,
-          userAgent,
-        },
+  async logout(token: string | undefined, all: boolean, ipAddress?: string, userAgent?: string) {
+    const session = await this.resolveSession(token);
+    if (!session && all) {
+      throw new UnauthorizedException({
+        errorCode: ErrorCode.AUTH_UNAUTHORIZED,
+        message: 'টোকেন অবৈধ বা মেয়াদোত্তীর্ণ।',
       });
     }
-    return {
-      message: 'লগআউট সফল হয়েছে',
-      data: null,
-    };
+    if (session) {
+      await this.prisma.$transaction(async (tx) => {
+        if (all) {
+          // Recheck the account version to avoid revoking newer sessions on a stale request.
+          const updated = await tx.user.updateMany({
+            where: { id: session.userId, tokenVersion: session.tokenVersion },
+            data: { tokenVersion: { increment: 1 } },
+          });
+          if (!updated.count) return;
+        }
+        await tx.authSession.deleteMany({
+          where: { userId: session.userId, ...(all ? {} : { id: session.id }) },
+        });
+        await tx.auditLog.create({
+          data: {
+            userId: session.userId,
+            action: AuditAction.LOGOUT,
+            entityType: 'User',
+            entityId: session.userId,
+            ipAddress,
+            userAgent,
+            metadata: { scope: all ? 'all' : 'device' },
+          },
+        });
+      });
+    }
+    return { message: 'লগআউট সফল হয়েছে', data: null };
   }
 
   async getProfile(userId: string) {
@@ -729,35 +740,31 @@ export class AuthService {
     };
   }
 
-  private async generateTokens(
-    userId: string,
-    role: string,
-    tokenVersion: number,
-  ) {
-    const payload = { sub: userId, role, tokenVersion };
+  private async signAccess(userId: string, role: string, tokenVersion: number, sid: string) {
+    const expiresIn = this.configService.getOrThrow<string>('jwt.accessExpiresIn');
+    const accessToken = await this.jwtService.signAsync(
+      { sub: userId, role, tokenVersion, sid, kind: 'access' },
+      { secret: this.configService.getOrThrow<string>('jwt.accessSecret'), expiresIn },
+    );
+    return { accessToken, tokenType: 'Bearer', expiresIn };
+  }
 
-    const accessSecret = this.configService.getOrThrow<string>('jwt.accessSecret');
-    const refreshSecret = this.configService.getOrThrow<string>('jwt.refreshSecret');
-    const accessExpiresIn = this.configService.getOrThrow<string>('jwt.accessExpiresIn');
-    const refreshExpiresIn = this.configService.getOrThrow<string>('jwt.refreshExpiresIn');
-
-    const [accessToken, refreshToken] = await Promise.all([
-      this.jwtService.signAsync(payload, {
-        secret: accessSecret,
-        expiresIn: accessExpiresIn,
-      }),
-      this.jwtService.signAsync(payload, {
-        secret: refreshSecret,
-        expiresIn: refreshExpiresIn,
+  private async createSession(userId: string, role: string, tokenVersion: number) {
+    const sid = crypto.randomUUID();
+    const [data, token] = await Promise.all([
+      this.signAccess(userId, role, tokenVersion, sid),
+      this.jwtService.signAsync({ sub: userId, tokenVersion, sid, kind: 'refresh' }, {
+        secret: this.configService.getOrThrow<string>('jwt.refreshSecret'),
+        expiresIn: this.configService.getOrThrow<string>('jwt.refreshExpiresIn'),
       }),
     ]);
-
-    return {
-      accessToken,
-      refreshToken,
-      tokenType: 'Bearer',
-      expiresIn: accessExpiresIn,
-    };
+    const { exp } = this.jwtService.decode<{ exp: number }>(token);
+    const expiresAt = new Date(exp * 1000);
+    await this.prisma.$transaction([
+      this.prisma.authSession.deleteMany({ where: { userId, expiresAt: { lte: new Date() } } }),
+      this.prisma.authSession.create({ data: { id: sid, userId, expiresAt } }),
+    ]);
+    return { data, refresh: { token, expiresAt } };
   }
 
   /**

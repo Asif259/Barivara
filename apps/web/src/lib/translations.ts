@@ -34,7 +34,10 @@ export const translations = {
     // Auth
     login: 'লগইন',
     register: 'রেজিস্ট্রেশন',
-    logout: 'লগআউট',
+    logout: 'এই ডিভাইস থেকে সাইন আউট',
+    logoutEverywhere: 'সব ডিভাইস থেকে সাইন আউট',
+    confirmLogoutEverywhere: 'সব ডিভাইস থেকে সাইন আউট করতে চান?',
+    logoutFailed: 'সাইন আউট করা যায়নি। আবার চেষ্টা করুন।',
     welcomeBack: 'স্বাগতম!',
     loginSubtext: 'আপনার অ্যাকাউন্ট এ লগইন করুন',
     registerSubtext: 'নতুন বাড়িওয়ালা অ্যাকাউন্ট তৈরি করুন',
@@ -317,7 +320,10 @@ export const translations = {
     // Auth
     login: 'Login',
     register: 'Register',
-    logout: 'Logout',
+    logout: 'Sign out on this device',
+    logoutEverywhere: 'Sign out everywhere',
+    confirmLogoutEverywhere: 'Sign out on all devices?',
+    logoutFailed: 'Could not sign out. Please try again.',
     welcomeBack: 'Welcome Back!',
     loginSubtext: 'Login to manage your properties',
     registerSubtext: 'Create a new landlord account',

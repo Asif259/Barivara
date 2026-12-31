@@ -44,23 +44,17 @@
 * **Successful Response:** `200 OK` with `accessToken`.
 * **Error Responses:** `401 Unauthorized` (invalid credentials).
 
-### Refresh Token
-* **Method & URL:** `POST /api/v1/auth/refresh`
-* **Purpose:** Obtain a new access token using a refresh token (if implemented).
-* **Auth Requirement:** No
-* **Request Body:**
-```json
-{
-  "refreshToken": "<token>"
-}
-```
-* **Successful Response:** `200 OK` with new tokens.
+### Browser session endpoints
 
-### Logout
-* **Method & URL:** `POST /api/v1/auth/logout`
-* **Purpose:** Invalidate the current token.
-* **Auth Requirement:** Yes
-* **Successful Response:** `200 OK`
+Send `X-Requested-With: BariVara` for register, login, refresh, logout, and logout-all. The Next.js app exposes those five endpoints through the same-origin `/session/auth/` proxy. Login and registration return the user and access token, and set the refresh cookie. In production the cookie is named `__Host-bv-refresh` and has the Secure, HttpOnly, and SameSite=Strict attributes.
+
+| Method | API route | Behavior |
+| --- | --- | --- |
+| POST | `/api/v1/auth/refresh` | Uses the cookie to return a new access token and user. An invalid or revoked session returns 401. |
+| POST | `/api/v1/auth/logout` | Revokes the session identified by the cookie and clears the cookie. |
+| POST | `/api/v1/auth/logout-all` | Requires a valid cookie, revokes all sessions for the account, and clears the cookie. |
+
+These three operations take no request body and use the refresh cookie for authentication. Other protected API endpoints require an access token as a Bearer token.
 
 ### Current User/Profile
 * **Method & URL:** `GET /api/v1/auth/me`

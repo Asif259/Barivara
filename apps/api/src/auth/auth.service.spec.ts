@@ -24,6 +24,12 @@ const mockPrisma = {
     findFirst: jest.fn<any>(),
     create: jest.fn<any>(),
     update: jest.fn<any>(),
+    updateMany: jest.fn<any>().mockResolvedValue({ count: 1 }),
+  },
+  authSession: {
+    create: jest.fn<any>(),
+    findFirst: jest.fn<any>(),
+    deleteMany: jest.fn<any>(),
   },
   passwordResetToken: {
     create: jest.fn<any>(),
@@ -40,6 +46,7 @@ const mockPrisma = {
 const mockJwt = {
   signAsync: jest.fn<any>().mockResolvedValue('mock.jwt.token'),
   verifyAsync: jest.fn<any>(),
+  decode: jest.fn<any>().mockReturnValue({ exp: 2200000000 }),
 };
 
 const mockConfig = {
@@ -74,7 +81,7 @@ describe('AuthService', () => {
     mockPrisma.passwordResetToken.update.mockResolvedValue({});
     mockPrisma.passwordResetToken.updateMany.mockResolvedValue({ count: 0 });
     mockPrisma.passwordResetToken.deleteMany.mockResolvedValue({});
-    mockPrisma.$transaction.mockImplementation((cb: (tx: any) => Promise<any>) => cb(mockPrisma));
+    mockPrisma.$transaction.mockImplementation((arg: any) => Array.isArray(arg) ? Promise.all(arg) : arg(mockPrisma));
     mockEmailService.sendPasswordResetOtp.mockResolvedValue(true);
     service = new AuthService(
       mockPrisma as any,
@@ -112,7 +119,7 @@ describe('AuthService', () => {
 
       expect(result.data.user.id).toBe('user-1');
       expect(result.data.accessToken).toBe('mock.jwt.token');
-      expect(result.data.refreshToken).toBe('mock.jwt.token');
+      expect(result.refresh.token).toBe('mock.jwt.token');
       expect(mockPrisma.auditLog.create).toHaveBeenCalled();
     });
 
@@ -235,13 +242,14 @@ describe('AuthService', () => {
   // =========================================================================
   describe('refresh', () => {
     it('returns new tokens for a valid refresh token', async () => {
-      mockJwt.verifyAsync.mockResolvedValue({ sub: 'user-1', role: 'OWNER' });
+      mockJwt.verifyAsync.mockResolvedValue({ sub: 'user-1', sid: 'session-1', kind: 'refresh', tokenVersion: 1 });
+      mockPrisma.authSession.findFirst.mockResolvedValue({ id: 'session-1', userId: 'user-1' });
       mockPrisma.user.findUnique.mockResolvedValue({
         id: 'user-1', role: 'OWNER', email: 'test@example.com',
         phone: null, isActive: true, deletedAt: null,
       });
 
-      const result = await service.refresh({ refreshToken: 'valid.refresh.token' });
+      const result = await service.refresh('valid.refresh.token');
       expect(result.data.accessToken).toBe('mock.jwt.token');
     });
 
@@ -249,18 +257,16 @@ describe('AuthService', () => {
       mockJwt.verifyAsync.mockRejectedValue(new Error('TokenExpiredError'));
 
       await expect(
-        service.refresh({ refreshToken: 'expired.token' }),
+        service.refresh('expired.token'),
       ).rejects.toThrow(UnauthorizedException);
     });
 
     it('throws UnauthorizedException when user is deleted', async () => {
-      mockJwt.verifyAsync.mockResolvedValue({ sub: 'user-1' });
-      mockPrisma.user.findUnique.mockResolvedValue({
-        id: 'user-1', isActive: true, deletedAt: new Date(),
-      });
+      mockJwt.verifyAsync.mockResolvedValue({ sub: 'user-1', sid: 'session-1', kind: 'refresh' });
+      mockPrisma.authSession.findFirst.mockResolvedValue(null);
 
       await expect(
-        service.refresh({ refreshToken: 'valid.token' }),
+        service.refresh('valid.token'),
       ).rejects.toThrow(UnauthorizedException);
     });
   });
@@ -270,13 +276,14 @@ describe('AuthService', () => {
   // =========================================================================
   describe('logout', () => {
     it('increments tokenVersion and writes audit log', async () => {
-      mockPrisma.user.update.mockResolvedValue({ id: 'user-1', tokenVersion: 2 });
+      mockJwt.verifyAsync.mockResolvedValue({ sub: 'user-1', sid: 'session-1', kind: 'refresh', tokenVersion: 1 });
+      mockPrisma.authSession.findFirst.mockResolvedValue({ id: 'session-1', userId: 'user-1' });
       mockPrisma.auditLog.create.mockResolvedValue({});
 
-      const result = await service.logout('user-1', '127.0.0.1', 'jest-agent');
+      const result = await service.logout('refresh-token', true, '127.0.0.1', 'jest-agent');
       expect(result.data).toBeNull();
-      expect(mockPrisma.user.update).toHaveBeenCalledWith({
-        where: { id: 'user-1' },
+      expect(mockPrisma.user.updateMany).toHaveBeenCalledWith({
+        where: { id: 'user-1', tokenVersion: 1 },
         data: { tokenVersion: { increment: 1 } },
       });
       expect(mockPrisma.auditLog.create).toHaveBeenCalled();

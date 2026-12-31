@@ -22,7 +22,8 @@ import {
   DropdownDivider,
 } from '@/components/base/dropdown/dropdown';
 import { useLanguageStore } from '@/stores/language-store';
-import { useAuthStore } from '@/stores/auth-store';
+import { useAuthUser } from '@/stores/auth-store';
+import { useSignOut } from '@/hooks/use-sign-out';
 import { useTranslation } from '@/lib/translations';
 
 export function Header({
@@ -39,7 +40,8 @@ export function Header({
   const sidebarLabel = sidebarExpanded
     ? (language === 'bn' ? 'সাইডবার সংকুচিত করুন' : 'Collapse sidebar')
     : (language === 'bn' ? 'সাইডবার প্রসারিত করুন' : 'Expand sidebar');
-  const { user, logout } = useAuthStore();
+  const user = useAuthUser();
+  const handleLogout = useSignOut();
   const pathname = usePathname();
   const router = useRouter();
 
@@ -63,11 +65,6 @@ export function Header({
 
   const toggleLanguage = () => {
     setLanguage(language === 'bn' ? 'en' : 'bn');
-  };
-
-  const handleLogout = () => {
-    logout();
-    router.replace('/login');
   };
 
   return (
@@ -139,7 +136,7 @@ export function Header({
 
         {/* User Dropdown */}
         <Dropdown>
-          <DropdownTrigger className="flex h-9 w-9 items-center justify-center rounded-xl bg-background-secondary-default hover:bg-background-secondary-hover border border-border-button-default text-text-primary font-semibold text-body-medium transition-colors">
+          <DropdownTrigger aria-label={language === 'bn' ? 'অ্যাকাউন্ট মেনু' : 'Account menu'} className="flex h-9 w-9 items-center justify-center rounded-xl bg-background-secondary-default hover:bg-background-secondary-hover border border-border-button-default text-text-primary font-semibold text-body-medium transition-colors">
             {user?.name?.charAt(0)?.toUpperCase() || 'U'}
           </DropdownTrigger>
           <DropdownPopover aria-label="User Menu" placement="bottom end" className="w-56">
@@ -154,9 +151,13 @@ export function Header({
               <RiSettings4Line className="h-4 w-4 text-foreground-icon-secondary" />
               <span>{t.settings}</span>
             </DropdownItem>
-            <DropdownItem onSelect={handleLogout} className="flex items-center gap-2 text-text-error-primary">
+            <DropdownItem onSelect={() => void handleLogout()} className="flex items-center gap-2 text-text-error-primary">
               <RiLogoutBoxRLine className="h-4 w-4 text-foreground-icon-error" />
               <span>{t.logout}</span>
+            </DropdownItem>
+            <DropdownItem onSelect={() => void handleLogout(true)} className="flex items-center gap-2 text-text-error-primary">
+              <RiLogoutBoxRLine className="h-4 w-4" />
+              <span>{t.logoutEverywhere}</span>
             </DropdownItem>
           </DropdownPopover>
         </Dropdown>

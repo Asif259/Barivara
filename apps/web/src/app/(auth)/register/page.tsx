@@ -1,7 +1,6 @@
 'use client';
 
 import React, { useState } from 'react';
-import { useRouter } from 'next/navigation';
 import Link from 'next/link';
 import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
@@ -21,7 +20,7 @@ const registerSchema = z.object({
   name: z.string().min(2, 'নাম কমপক্ষে ২ অক্ষরের হতে হবে'),
   email: z.string().email('সঠিক ইমেইল ঠিকানা প্রদান করুন').optional().or(z.literal('')),
   phone: z.string().min(11, '১১ ডিজিটের সঠিক মোবাইল নম্বর দিন').optional().or(z.literal('')),
-  password: z.string().min(6, 'পাসওয়ার্ড কমপক্ষে ৬ অক্ষর হতে হবে'),
+  password: z.string().min(8, 'পাসওয়ার্ড কমপক্ষে ৮ অক্ষর হতে হবে'),
 }).refine((data) => data.email || data.phone, {
   message: 'ইমেইল অথবা ফোন নম্বরের অন্তত একটি প্রদান করতে হবে',
   path: ['phone'],
@@ -30,7 +29,6 @@ const registerSchema = z.object({
 type RegisterFormValues = z.infer<typeof registerSchema>;
 
 export default function RegisterPage() {
-  const router = useRouter();
   const { language, setLanguage } = useLanguageStore();
   const t = useTranslation(language);
   const { setAuth } = useAuthStore();
@@ -64,10 +62,9 @@ export default function RegisterPage() {
       const response = await apiClient.post<ApiResponse<AuthResponseData>>('/auth/register', payload);
 
       if (response.data.success && response.data.data) {
-        const { user, accessToken, refreshToken, tokenType, expiresIn } = response.data.data;
-        setAuth(user, { accessToken, refreshToken, tokenType, expiresIn });
+        const { user, accessToken, tokenType, expiresIn } = response.data.data;
+        setAuth(user, { accessToken, tokenType, expiresIn });
         toast.success(response.data.message || (language === 'bn' ? 'অ্যাকাউন্ট সফলভাবে তৈরি হয়েছে!' : 'Account created successfully!'));
-        router.push('/dashboard');
       }
     } catch (error: unknown) {
       const errorMsg = getApiErrorMessage(
@@ -168,7 +165,7 @@ export default function RegisterPage() {
             />
           </div>
           {errors.password && (
-            <p className="text-xs font-medium text-[#DC2626]">{errors.password.message}</p>
+            <p className="text-xs font-medium text-[#DC2626]">{language === 'bn' ? errors.password.message : 'Use at least 8 characters.'}</p>
           )}
         </div>
 

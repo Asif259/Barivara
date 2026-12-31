@@ -60,11 +60,14 @@ type TimeOfDay = 0 | 1; // 0 = morning, 1 = night
 
 interface FogHeroProps {
   isBn: boolean;
+  hasHydrated: boolean;
+  isAuthenticated: boolean;
+  dashboardLabel: string;
   onToggleLocale: () => void;
   onContact: () => void;
 }
 
-export function FogHero({ isBn, onToggleLocale, onContact }: FogHeroProps) {
+export function FogHero({ isBn, hasHydrated, isAuthenticated, dashboardLabel, onToggleLocale, onContact }: FogHeroProps) {
   const heroRef = useRef<HTMLElement>(null);
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const pickRef = useRef<(n: TimeOfDay) => void>(() => {});
@@ -303,8 +306,12 @@ export function FogHero({ isBn, onToggleLocale, onContact }: FogHeroProps) {
               <Globe aria-hidden="true" />
               <span>{isBn ? 'English' : 'বাংলা'}</span>
             </button>
-            <Link href="/login" className={`${styles.sideLink} ${styles.signIn}`}>
-              {isBn ? 'লগ ইন' : 'Sign In'}
+            <Link
+              href={isAuthenticated ? '/dashboard' : '/login'}
+              className={styles.sideLink}
+              style={{ visibility: hasHydrated ? undefined : 'hidden' }}
+            >
+              {isAuthenticated ? dashboardLabel : isBn ? 'লগ ইন' : 'Sign In'}
             </Link>
             <button type="button" onClick={onContact} className={styles.cta}>
               {isBn ? 'যোগাযোগ করুন' : 'Get in Touch'}
