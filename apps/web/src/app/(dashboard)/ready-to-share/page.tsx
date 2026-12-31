@@ -23,7 +23,7 @@ import {
 } from '@/components/documents/rent-document';
 import { apiClient } from '@/lib/api';
 import type { ApiResponse, MonthlyRent, Payment, Property } from '@/lib/types';
-import { formatCurrency } from '@/lib/utils';
+import { formatCurrency, sortByUnitNumber } from '@/lib/utils';
 import { useTranslation } from '@/lib/translations';
 import {
   buildGeneralNoticeWhatsAppText,
@@ -271,23 +271,25 @@ function ShareQueue({ ownerId }: { ownerId: string }) {
     refetchOnMount: 'always',
     enabled: kind !== 'general',
     queryFn: async () => {
-      const params = `page=${page}&limit=20&sortBy=createdAt&sortOrder=desc`;
+      const params = `page=${page}&limit=20`;
       if (kind === 'payments') {
         const { data } = await apiClient.get<ApiResponse<Payment[]>>(`/payments?${params}&status=COMPLETED`);
+        const drafts = (data.data ?? []).flatMap((payment) =>
+          payment.status === 'COMPLETED' && payment.monthlyRent && payment.monthlyRent.status !== 'CANCELLED'
+            ? [prepareDraft(payment.monthlyRent, payment)]
+            : []);
         return {
-          drafts: (data.data ?? []).flatMap((payment) =>
-            payment.status === 'COMPLETED' && payment.monthlyRent && payment.monthlyRent.status !== 'CANCELLED'
-              ? [prepareDraft(payment.monthlyRent, payment)]
-              : []),
+          drafts: sortByUnitNumber(drafts, (d) => d.unitNumber),
           totalPages: data.meta?.totalPages ?? 1,
         };
       }
 
       const { data } = await apiClient.get<ApiResponse<MonthlyRent[]>>(`/monthly-rents?${params}`);
+      const drafts = (data.data ?? [])
+        .filter((rent) => rent.status !== 'CANCELLED')
+        .map((rent) => prepareDraft(rent));
       return {
-        drafts: (data.data ?? [])
-          .filter((rent) => rent.status !== 'CANCELLED')
-          .map((rent) => prepareDraft(rent)),
+        drafts: sortByUnitNumber(drafts, (d) => d.unitNumber),
         totalPages: data.meta?.totalPages ?? 1,
       };
     },

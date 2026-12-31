@@ -403,7 +403,11 @@ export class MonthlyRentsService {
         where,
         skip: query.skip,
         take: query.take,
-        orderBy: buildOrderBy(query.sortBy, RENT_SORT_FIELDS, query.sortOrder, [{ year: 'desc' }, { month: 'desc' }]),
+        orderBy: buildOrderBy(query.sortBy, RENT_SORT_FIELDS, query.sortOrder, [
+          { agreement: { unit: { unitNumber: 'asc' } } },
+          { year: 'desc' },
+          { month: 'desc' },
+        ]),
 include: {
             agreement: {
               include: {

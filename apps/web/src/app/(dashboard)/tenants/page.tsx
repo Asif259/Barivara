@@ -7,7 +7,7 @@ import { apiClient } from '@/lib/api';
 import { useLanguageStore } from '@/stores/language-store';
 import { useTranslation } from '@/lib/translations';
 import { Tenant, ApiResponse } from '@/lib/types';
-import { formatBnDate } from '@/lib/utils';
+import { formatBnDate, sortByUnitNumber } from '@/lib/utils';
 import { PageHeader } from '@/components/ui/page-header';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -67,7 +67,7 @@ export default function TenantsPage() {
     queryFn: async () => {
       const searchParam = search ? `&search=${encodeURIComponent(search)}` : '';
       const res = await apiClient.get<ApiResponse<Tenant[]>>(`/tenants?limit=50${searchParam}`);
-      return res.data?.data || [];
+      return sortByUnitNumber(res.data?.data || [], (tenant) => tenant.currentUnit?.unitNumber ?? tenant.agreements?.[0]?.unit?.unitNumber);
     },
   });
 

@@ -145,7 +145,10 @@ export class RentalAgreementsService {
         where,
         skip: query.skip,
         take: query.take,
-        orderBy: buildOrderBy(query.sortBy, AGREEMENT_SORT_FIELDS, query.sortOrder, { createdAt: 'desc' }),
+        orderBy: buildOrderBy(query.sortBy, AGREEMENT_SORT_FIELDS, query.sortOrder, [
+          { unit: { unitNumber: 'asc' } },
+          { createdAt: 'desc' },
+        ]),
         include: {
           tenant: {
             select: { id: true, name: true, phone: true, profilePictureId: true },
