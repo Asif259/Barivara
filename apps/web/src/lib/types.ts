@@ -36,6 +36,8 @@ export interface PaginationQuery {
 export type Role = 'OWNER' | 'MANAGER' | 'STAFF';
 
 export interface User {
+  caretakerName?: string | null;
+  caretakerPhone?: string | null;
   id: string;
   name: string;
   email?: string | null;

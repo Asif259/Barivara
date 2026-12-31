@@ -48,6 +48,8 @@ export default function SettingsPage() {
 
   // Profile name editing state
   const [isEditingName, setIsEditingName] = useState(false);
+  const [caretakerName, setCaretakerName] = useState('');
+  const [caretakerPhone, setCaretakerPhone] = useState('');
   const [nameInput, setNameInput] = useState('');
 
   // Fetch the latest profile (includes signatureFileId)
@@ -114,11 +116,13 @@ export default function SettingsPage() {
     },
   });
 
-  // Mutation: update user profile (name)
+  const normalizedPhone = caretakerPhone.replace(/[০-৯]/g, digit => String(digit.charCodeAt(0) - 2534)).replace(/[\s-]/g, '');
   const updateNameMutation = useMutation({
     mutationFn: async (newName: string) => {
       const res = await apiClient.patch<ApiResponse<User>>('/users/profile', {
         name: newName,
+        caretakerName: caretakerName.trim() || null,
+        caretakerPhone: normalizedPhone || null,
       });
       return res.data?.data;
     },
@@ -138,14 +142,18 @@ export default function SettingsPage() {
       toast.warning(t.nameMinLength);
       return;
     }
+    if (normalizedPhone && !/^(?:\+?88)?01[3-9]\d{8}$/.test(normalizedPhone)) {
+      toast.warning(isEn ? 'Enter a valid Bangladesh mobile number' : 'সঠিক বাংলাদেশি মোবাইল নম্বর লিখুন');
+      return;
+    }
     const namePromise = updateNameMutation.mutateAsync(trimmed);
     toast.promise(namePromise, {
-      loading: isEn ? 'Updating name...' : 'নাম পরিবর্তন করা হচ্ছে...',
-      success: t.nameUpdated,
+      loading: isEn ? 'Updating profile...' : 'প্রোফাইল সংরক্ষণ করা হচ্ছে...',
+      success: isEn ? 'Profile updated' : 'প্রোফাইল সংরক্ষিত হয়েছে',
       error: (err: unknown) => {
         return (
           (err as { response?: { data?: { message?: string } } })?.response?.data?.message ||
-          (isEn ? 'Failed to update name' : 'নাম পরিবর্তন করতে ব্যর্থ হয়েছে')
+          (isEn ? 'Failed to update profile' : 'প্রোফাইল সংরক্ষণ করা যায়নি')
         );
       },
     });
@@ -255,12 +263,14 @@ export default function SettingsPage() {
                   size="sm"
                   onClick={() => {
                     setNameInput(currentUser.name || '');
+                    setCaretakerName(currentUser.caretakerName ?? '');
+                    setCaretakerPhone(currentUser.caretakerPhone ?? '');
                     setIsEditingName(true);
                   }}
                   className="h-6 px-2 text-xs text-accent-700 hover:text-accent-800 hover:bg-accent-50 font-medium gap-1"
                 >
                   <RiPencilLine className="w-3 h-3" />
-                  {t.editName}
+                  {isEn ? 'Edit profile' : 'প্রোফাইল সম্পাদনা'}
                 </Button>
               )}
             </div>
@@ -321,9 +331,18 @@ export default function SettingsPage() {
                     {t.nameMinLength}
                   </p>
                 )}
+                <label className="block text-sm">{isEn ? 'Caretaker name' : 'কেয়ারটেকারের নাম'}
+                  <Input value={caretakerName} maxLength={100} onChange={e => setCaretakerName(e.target.value)} />
+                </label>
+                <label className="block text-sm">{isEn ? 'Caretaker mobile' : 'কেয়ারটেকারের মোবাইল'}
+                  <Input type="tel" value={caretakerPhone} placeholder="017XXXXXXXX" onChange={e => setCaretakerPhone(e.target.value)} />
+                </label>
+                <p className="text-xs">{isEn ? 'Optional. Shown on receipts and notices.' : 'ঐচ্ছিক। রশিদ ও নোটিশে দেখানো হবে।'}</p>
               </form>
             ) : (
-              <p className="font-semibold text-text-primary">{currentUser.name}</p>
+              <div><p className="font-semibold text-text-primary">{currentUser.name}</p>
+                <p className="mt-3 text-xs text-text-secondary">{isEn ? 'Caretaker' : 'কেয়ারটেকার'}</p>
+                {[currentUser.caretakerName, currentUser.caretakerPhone].filter(Boolean).join(' · ') || '—'}</div>
             )}
           </div>
           <div className="space-y-1.5">

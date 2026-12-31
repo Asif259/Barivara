@@ -41,6 +41,20 @@ describe('UsersService', () => {
   });
 
   describe('updateProfile', () => {
+    it('saves caretaker details for this owner and supports clearing them', async () => {
+      for (const caretaker of [
+        { caretakerName: 'করিম', caretakerPhone: '01700000000' },
+        { caretakerName: null, caretakerPhone: null },
+      ]) {
+        await service.updateProfile(USER_ID, { name: 'Owner', ...caretaker });
+        expect(mockPrisma.user.update).toHaveBeenLastCalledWith({
+          where: { id: USER_ID },
+          data: { name: 'Owner', ...caretaker },
+          select: expect.objectContaining({ caretakerName: true, caretakerPhone: true }),
+        });
+      }
+    });
+
     it('successfully updates user name with trimmed value', async () => {
       const updatedUser = {
         id: USER_ID,

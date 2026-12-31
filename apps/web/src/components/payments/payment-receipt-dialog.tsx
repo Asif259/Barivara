@@ -34,6 +34,7 @@ import {
   RiExternalLinkLine as ExternalLink,
   RiInformationLine as Info,
 } from '@remixicon/react';
+import { downloadPdf } from '@/components/documents/document-export';
 import { toPng } from 'html-to-image';
 import { toast } from 'sonner';
 import {
@@ -224,8 +225,6 @@ export function PaymentReceiptDialog({
       cacheBust: true,
       width: nodeWidth,
       height: nodeHeight,
-      canvasWidth: nodeWidth * 2,
-      canvasHeight: nodeHeight * 2,
     };
 
     let dataUrl: string;
@@ -308,11 +307,12 @@ export function PaymentReceiptDialog({
   /**
    * Prints the exact exported image (see printImage)
    */
-  const handlePrint = async () => {
+  const handlePrint = async (pdf=false) => {
     try {
       setIsPrinting(true);
       const { dataUrl } = preparedReceipt ?? (await generateReceiptImage());
-      await printImage(dataUrl);
+      if(pdf) await downloadPdf(dataUrl,'payment-receipt-'+Date.now());
+      else await printImage(dataUrl);
     } catch (error) {
       console.error('Failed to print receipt:', error);
       toast.error(isEn ? 'Failed to print receipt' : 'রশিদ প্রিন্ট করতে ব্যর্থ হয়েছে');
@@ -553,6 +553,7 @@ export function PaymentReceiptDialog({
               serviceFee={monthlyRent?.serviceFee}
               parkingFee={monthlyRent?.parkingFee}
               extraCharge={monthlyRent?.extraCharge}
+              lateFee={monthlyRent?.lateFee}
               discount={monthlyRent?.discount}
               totalAmount={monthlyRent?.totalAmount}
               remainingAmount={monthlyRent?.remainingAmount}
@@ -607,6 +608,7 @@ export function PaymentReceiptDialog({
                     serviceFee={monthlyRent?.serviceFee}
                     parkingFee={monthlyRent?.parkingFee}
                     extraCharge={monthlyRent?.extraCharge}
+              lateFee={monthlyRent?.lateFee}
                     discount={monthlyRent?.discount}
                     totalAmount={monthlyRent?.totalAmount}
                     remainingAmount={monthlyRent?.remainingAmount}
@@ -629,12 +631,12 @@ export function PaymentReceiptDialog({
               {t.cancel}
             </Button>
             <div className="flex items-center gap-2 w-full sm:w-auto justify-end flex-wrap">
-              {/* Print: prints the exact exported image */}
+              <Button type="button" variant="outline" size="sm" onClick={() => void handlePrint(true)} disabled={actionsDisabled}>PDF ↓</Button>
               <Button
                 type="button"
                 variant="outline"
                 size="sm"
-                onClick={handlePrint}
+                onClick={() => void handlePrint()}
                 disabled={actionsDisabled}
                 className="gap-1.5 shadow-xs font-medium text-text-secondary hover:text-text-primary border-border-button-default flex-1 sm:flex-none cursor-pointer"
               >

@@ -445,3 +445,11 @@ Aggregated financial statement displayed on dashboard and downloaded as CSV.
 Open **Ready to Share** in the sidebar and choose **Monthly Rents** or **Payment receipts**. The queue reads the saved ledger, so manually generated and scheduled invoices, as well as recorded payments, appear when the queue loads. Previously saved items are also available. Cancelled invoices and reversed payments are excluded.
 
 Select a draft, review the recipient and amounts, and choose Bangla or English. **Open WhatsApp** opens the tenant's chat with the prepared text when a valid phone number is available. Send from WhatsApp, then optionally mark the item as shared in BariVara. That mark is stored per account in the current browser and is a manual record of sharing.
+
+### Bilingual documents and caretaker contacts
+
+In Settings → Edit profile, save an optional caretaker name and Bangladesh mobile number. Clear both fields and save to remove the contact. The owner profile endpoint accepts optional caretakerName and caretakerPhone. Omitted fields stay unchanged and null clears a field. Documents use current contact details, including when reprinting a past receipt.
+
+In Ready to Share, choose a monthly rent, payment receipt or general notice. Choose Bangla or English and open the document preview. Switching languages translates template labels and untouched general presets. Review custom text in the chosen language. Receipts show the individual payment and current balance. Rent notices highlight the outstanding amount. No tenant signature is required.
+
+Use Print or PDF for a single A4 page. PDFs embed the rendered image to preserve Bangla shaping. Long notices scale down, so review readability before sending. Share image opens the device share sheet where supported. Choose WhatsApp and confirm the recipient, or attach the downloaded PNG manually. The WhatsApp text link sends no attachment. Nothing is sent automatically.

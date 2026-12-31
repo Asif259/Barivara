@@ -1,12 +1,18 @@
 'use client';
 
 import React, { forwardRef } from 'react';
+import { useAuthStore } from '@/stores/auth-store';
+import { takaWords } from '@/lib/taka-words';
 import Image from 'next/image';
 import { formatCurrency, formatBnDate } from '@/lib/utils';
 
 export const CANONICAL_DOCUMENT_WIDTH = 600;
 
-export function WhatsAppIcon({ className = 'w-4 h-4' }: { className?: string }) {
+export function WhatsAppIcon({
+  className = 'w-4 h-4',
+}: {
+  className?: string;
+}) {
   return (
     <svg
       viewBox="0 0 24 24"
@@ -38,7 +44,9 @@ export async function waitForRenderReady(node: HTMLElement): Promise<void> {
   const imagesReady = Promise.all(
     images.map((img) => {
       if (img.complete) {
-        return img.decode ? img.decode().catch(() => undefined) : Promise.resolve();
+        return img.decode
+          ? img.decode().catch(() => undefined)
+          : Promise.resolve();
       }
       return new Promise<void>((resolve) => {
         img.addEventListener('load', () => resolve(), { once: true });
@@ -110,7 +118,7 @@ export function printImage(dataUrl: string): Promise<void> {
       @page { size: A4 portrait; margin: 12mm 15mm; }
       html, body { margin: 0; padding: 0; background: #fff; }
       body { display: flex; justify-content: center; align-items: flex-start; }
-      img { width: 100%; max-width: 600px; height: auto; display: block; margin: 0 auto; -webkit-print-color-adjust: exact !important; print-color-adjust: exact !important; }
+      img { width: 100%; max-height: 270mm; object-fit: contain; height: auto; display: block; margin: 0 auto; -webkit-print-color-adjust: exact !important; print-color-adjust: exact !important; }
     </style></head><body><img src="${dataUrl}" alt="" /></body></html>`;
 
     document.body.appendChild(iframe);
@@ -154,6 +162,7 @@ export interface NoticeDocumentProps extends BaseRentDocumentProps {
   totalAmount: number;
   paidAmount: number;
   remainingAmount: number;
+  notice?: string | null;
 }
 
 export interface PaymentReceiptDocumentProps extends BaseRentDocumentProps {
@@ -176,581 +185,467 @@ export interface PaymentReceiptDocumentProps extends BaseRentDocumentProps {
   note?: string | null;
 }
 
-export type RentDocumentProps = NoticeDocumentProps | PaymentReceiptDocumentProps;
+export type GeneralNoticeCategory =
+  'ANNOUNCEMENT' | 'RULES' | 'MAINTENANCE' | 'URGENT';
 
-export const RentDocument = forwardRef<HTMLDivElement, RentDocumentProps>(function RentDocument(
-  props,
-  ref,
-) {
-  const {
-    property,
-    unit,
-    tenantName,
-    tenantPhone,
-    owner,
-    signatureUrl,
-    language = 'bn',
-    className = '',
-  } = props;
+export interface GeneralNoticeDocumentProps extends BaseRentDocumentProps {
+  mode: 'general-notice';
+  noticeId?: string | number;
+  category: GeneralNoticeCategory;
+  title: string;
+  body: string;
+  recipientLabel?: string | null;
+  effectiveDate?: Date | string | null;
+  issuedAt?: Date | string | null;
+}
 
-  const isEn = language === 'en';
+export type RentDocumentProps =
+  | NoticeDocumentProps
+  | PaymentReceiptDocumentProps
+  | GeneralNoticeDocumentProps;
 
-  const toBnNum = (val: number | string | null | undefined): string => {
-    if (val === null || val === undefined) return '';
-    if (isEn) return String(val);
-    const bnDigits = ['০', '১', '২', '৩', '৪', '৫', '৬', '৭', '৮', '৯'];
-    return String(val).replace(/[0-9]/g, (digit) => bnDigits[parseInt(digit, 10)]);
-  };
-
-  const bnMonths = [
-    'জানুয়ারি', 'ফেব্রুয়ারি', 'মার্চ', 'এপ্রিল', 'মে', 'জুন',
-    'জুলাই', 'আগস্ট', 'সেপ্টেম্বর', 'অক্টোবর', 'নভেম্বর', 'ডিসেম্বর',
-  ];
-  const enMonths = [
-    'January', 'February', 'March', 'April', 'May', 'June',
-    'July', 'August', 'September', 'October', 'November', 'December',
-  ];
-
-  const getMonthLabel = (m?: number | null, y?: number | null) => {
-    if (!m) return '-';
-    const monthName = isEn ? enMonths[m - 1] || String(m) : bnMonths[m - 1] || String(m);
-    const yearStr = y ? (isEn ? String(y) : toBnNum(y)) : '';
-    return `${monthName} ${yearStr}`.trim();
-  };
-
-  const translatePaymentMethod = (method?: string | null) => {
-    if (!method) return '-';
-    if (!isEn) {
-      const map: Record<string, string> = {
-        CASH: 'ক্যাশ (নগদ)',
-        BKASH: 'বিকাশ',
-        NAGAD: 'নগদ (Nagad)',
-        BANK_TRANSFER: 'ব্যাংক ট্রান্সফার',
-        OTHER: 'অন্যান্য',
-      };
-      return map[method] || method;
-    }
-    const map: Record<string, string> = {
-      CASH: 'Cash',
-      BKASH: 'bKash',
-      NAGAD: 'Nagad',
-      BANK_TRANSFER: 'Bank Transfer',
-      OTHER: 'Other',
-    };
-    return map[method] || method;
-  };
-
-  if (props.mode === 'payment-receipt') {
+export const RentDocument = forwardRef<HTMLDivElement, RentDocumentProps>(
+  function RentDocument(props, ref) {
     const {
-      receiptId,
-      paymentDate,
-      paymentMethod,
-      transactionId,
-      amountPaid,
-      month,
-      year,
-      baseRent,
-      serviceFee = 0,
-      parkingFee = 0,
-      extraCharge = 0,
-      lateFee = 0,
-      discount = 0,
-      totalAmount,
-      remainingAmount,
-      note,
+      property,
+      unit,
+      tenantName,
+      tenantPhone,
+      owner,
+      signatureUrl,
+      language = 'bn',
+      className = '',
     } = props;
 
-    const hasBreakdown = baseRent !== undefined || totalAmount !== undefined;
+    const isEn = language === 'en';
 
+    const docFontFamily = isEn
+      ? 'var(--font-inter, "Inter"), var(--font-bengali, "Noto Sans Bengali"), -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif'
+      : 'var(--font-bengali, "Noto Sans Bengali"), var(--font-inter, "Inter"), -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif';
+
+    const toBnNum = (val: number | string | null | undefined): string => {
+      if (val === null || val === undefined) return '';
+      if (isEn) return String(val);
+      const bnDigits = ['০', '১', '২', '৩', '৪', '৫', '৬', '৭', '৮', '৯'];
+      return String(val).replace(
+        /[0-9]/g,
+        (digit) => bnDigits[parseInt(digit, 10)],
+      );
+    };
+
+    const bnMonths = [
+      'জানুয়ারি',
+      'ফেব্রুয়ারি',
+      'মার্চ',
+      'এপ্রিল',
+      'মে',
+      'জুন',
+      'জুলাই',
+      'আগস্ট',
+      'সেপ্টেম্বর',
+      'অক্টোবর',
+      'নভেম্বর',
+      'ডিসেম্বর',
+    ];
+    const enMonths = [
+      'January',
+      'February',
+      'March',
+      'April',
+      'May',
+      'June',
+      'July',
+      'August',
+      'September',
+      'October',
+      'November',
+      'December',
+    ];
+
+    const getMonthLabel = (m?: number | null, y?: number | null) => {
+      if (!m) return '-';
+      const monthName = isEn
+        ? enMonths[m - 1] || String(m)
+        : bnMonths[m - 1] || String(m);
+      const yearStr = y ? (isEn ? String(y) : toBnNum(y)) : '';
+      return `${monthName} ${yearStr}`.trim();
+    };
+
+    const translatePaymentMethod = (method?: string | null) => {
+      if (!method) return '-';
+      if (!isEn) {
+        const map: Record<string, string> = {
+          CASH: 'নগদ (Cash)',
+          BKASH: 'বিকাশ (bKash)',
+          NAGAD: 'নগদ (Nagad)',
+          ROCKET: 'রকেট (Rocket)',
+          BANK: 'ব্যাংক ট্রান্সফার',
+          BANK_TRANSFER: 'ব্যাংক ট্রান্সফার',
+          OTHER: 'অন্যান্য',
+        };
+        return map[method] || method;
+      }
+      const map: Record<string, string> = {
+        CASH: 'Cash',
+        BKASH: 'bKash',
+        NAGAD: 'Nagad',
+        ROCKET: 'Rocket',
+        BANK: 'Bank Transfer',
+        BANK_TRANSFER: 'Bank Transfer',
+        OTHER: 'Other',
+      };
+      return map[method] || method;
+    };
+
+    const user = useAuthStore((state) => state.user);
+    const t = (en: string, bn: string) => (isEn ? en : bn);
+    const green = '#105746',
+      rust = '#963e20',
+      rule = '1px solid #d3dfda';
+    const row: React.CSSProperties = {
+      display: 'flex',
+      alignItems: 'baseline',
+      justifyContent: 'space-between',
+      gap: 14,
+    };
+    const label: React.CSSProperties = {
+      fontSize: 12,
+      color: '#50645e',
+      fontWeight: 500,
+    };
+    const receipt = props.mode === 'payment-receipt';
+    const general = props.mode === 'general-notice';
+    const title = general
+      ? t('General notice', 'সাধারণ নোটিশ')
+      : receipt
+        ? t('Money receipt', 'টাকা প্রাপ্তির রসিদ')
+        : t('Rent payment notice', 'ভাড়া পরিশোধের নোটিশ');
+    const id = receipt ? props.receiptId : props.noticeId;
+    const date = receipt
+      ? props.paymentDate
+      : general
+        ? props.issuedAt || new Date()
+        : props.createdAt;
+    const money = (n: number) => formatCurrency(n, language);
+    const amount = general
+      ? 0
+      : Number(receipt ? props.amountPaid : props.remainingAmount);
+    const accent = props.mode === 'notice' ? rust : green;
+    const caretaker = [user?.caretakerName, toBnNum(user?.caretakerPhone)]
+      .filter(Boolean)
+      .join(' · ');
+    const ownerName = owner?.name || user?.name;
+    const ownerPhone = owner?.phone || user?.phone;
+    const note = general ? '' : receipt ? props.note : props.notice;
+    const charges: [string, number | undefined][] = general
+      ? []
+      : [
+          [t('Monthly rent', 'মাসিক ভাড়া'), props.baseRent],
+          [t('Service charge', 'সার্ভিস চার্জ'), props.serviceFee],
+          [t('Parking', 'পার্কিং'), props.parkingFee],
+          [t('Other charges', 'অন্যান্য খরচ'), props.extraCharge],
+          [t('Late fee', 'বিলম্ব ফি'), props.lateFee],
+          [t('Discount', 'ছাড়'), -Number(props.discount || 0)],
+        ];
     return (
       <div
         ref={ref}
-        id="printable-receipt"
-        className={`space-y-5 bg-white border border-stone-300 shadow-sm font-document ${className}`}
+        lang={language}
+        className={className}
         style={{
           width: CANONICAL_DOCUMENT_WIDTH,
-          padding: '28px',
-          fontFamily: language === 'bn'
-            ? 'var(--font-bengali, "Noto Sans Bengali"), var(--font-inter, "Inter"), -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif'
-            : 'var(--font-inter, "Inter"), var(--font-bengali, "Noto Sans Bengali"), -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif',
-          textRendering: 'optimizeLegibility',
+          boxSizing: 'border-box',
+          background: '#fff',
+          color: '#172f29',
+          fontFamily: docFontFamily,
+          fontSize: 14,
+          lineHeight: 1.55,
+          overflowWrap: 'anywhere',
+          fontVariantNumeric: 'tabular-nums',
+          padding: '0 30px 18px',
         }}
       >
-        {/* Header */}
-        <div className="border-y-[3px] border-emerald-800 py-4">
-          <div className="flex items-start justify-between gap-4">
-            <div className="flex items-center gap-3">
-              <div className="h-11 w-11 shrink-0 overflow-hidden rounded">
-                <Image
-                  src="/logo.png"
-                  alt="BariVara"
-                  width={44}
-                  height={44}
-                  unoptimized
-                  loading="eager"
-                  className="w-full h-full object-cover"
-                />
-              </div>
+        <div
+          style={{
+            height: 6,
+            background: green,
+            margin: '0 -30px',
+            borderRight: '115px solid #bb904c',
+          }}
+        />
+        <header
+          style={{
+            ...row,
+            alignItems: 'center',
+            padding: '20px 0',
+            borderBottom: rule,
+          }}
+        >
+          <Image
+            src="/logo.png"
+            width={46}
+            height={46}
+            alt="BariVara"
+            unoptimized
+            loading="eager"
+            style={{ borderRadius: 10 }}
+          />
+          <div style={{ flex: 1 }}>
+            <div style={{ fontSize: 21, fontWeight: 750, color: green }}>
+              {property?.name || 'BariVara'}
+            </div>
+            <div style={label}>{property?.address}</div>
+          </div>
+          <div style={{ ...label, textAlign: 'right' }}>
+            {receipt
+              ? t('Payment date', 'পরিশোধের তারিখ')
+              : t('Issue date', 'প্রকাশের তারিখ')}
+            <div style={{ fontSize: 14, color: '#172f29' }}>
+              {date ? formatBnDate(date, language) : '—'}
+            </div>
+          </div>
+        </header>
+        <div style={{ ...row, margin: '16px 0', alignItems: 'center' }}>
+          <h2
+            style={{ fontSize: 24, fontWeight: 750, color: green, margin: 0 }}
+          >
+            {title}
+          </h2>
+          {id != null && (
+            <div style={{ ...label, maxWidth: 210, textAlign: 'right' }}>
+              {t('Ref.', 'নং')} {id}
+            </div>
+          )}
+        </div>
+        <div style={row}>
+          <div>
+            <div style={label}>
+              {general ? t('To', 'প্রাপক') : t('Tenant', 'ভাড়াটিয়া')}
+            </div>
+            <strong style={{ fontSize: 16 }}>
+              {general
+                ? props.recipientLabel ||
+                  tenantName ||
+                  t('All residents', 'সকল বাসিন্দা')
+                : tenantName || '—'}
+            </strong>{' '}
+            {toBnNum(tenantPhone)}
+          </div>
+          {unit && (
+            <div style={{ textAlign: 'right' }}>
+              <div style={label}>{t('Unit', 'ফ্ল্যাট')}</div>
+              <strong>{toBnNum(unit.unitNumber)}</strong>
+            </div>
+          )}
+        </div>
+        {general ? (
+          <section
+            style={{
+              minHeight: 310,
+              marginTop: 24,
+              borderTop: rule,
+              paddingTop: 16,
+            }}
+          >
+            <div
+              style={{
+                ...row,
+                color: props.category === 'URGENT' ? rust : green,
+                fontWeight: 600,
+              }}
+            >
+              {
+                {
+                  URGENT: t('Urgent', 'জরুরি'),
+                  RULES: t('House rules', 'বাড়ির নিয়মাবলি'),
+                  MAINTENANCE: t('Maintenance', 'রক্ষণাবেক্ষণ'),
+                  ANNOUNCEMENT: t('Announcement', 'ঘোষণা'),
+                }[props.category]
+              }
+              {props.effectiveDate && (
+                <span>
+                  {t('Effective from', 'কার্যকর হবে')}{' '}
+                  {formatBnDate(props.effectiveDate, language)}
+                </span>
+              )}
+            </div>
+            <h3 style={{ fontSize: 19, fontWeight: 700, margin: '14px 0' }}>
+              {t('Subject', 'বিষয়')}: {props.title}
+            </h3>
+            <div
+              style={{ whiteSpace: 'pre-wrap', fontSize: 15, lineHeight: 1.85 }}
+            >
+              {props.body}
+            </div>
+          </section>
+        ) : (
+          <>
+            <div style={{ ...row, margin: '12px 0 18px' }}>
               <div>
-                <h2 className="text-[22px] font-bold text-slate-950 tracking-tight leading-tight">
-                  {property?.name || (isEn ? 'BariVara' : 'বাড়িভাড়া (BariVara)')}
-                </h2>
-                {property?.address && (
-                  <p className="text-[11px] text-slate-600 leading-tight mt-1">{property.address}</p>
+                {props.month && (
+                  <>
+                    <span style={label}>{t('Rent period', 'ভাড়ার মাস')}</span>
+                    <div>
+                      <b>{getMonthLabel(props.month, props.year)}</b>
+                    </div>
+                  </>
                 )}
-                <p className={`text-[10px] font-bold text-emerald-800 uppercase ${isEn ? 'tracking-[0.14em]' : 'tracking-normal'} mt-1.5`}>
-                  {isEn ? 'Official Money Receipt' : 'ভাড়া আদায়ের মানি রিসিট'}
-                </p>
+              </div>
+              <div style={{ textAlign: 'right', maxWidth: '60%' }}>
+                <div style={label}>
+                  {receipt
+                    ? t('Payment method', 'পরিশোধের মাধ্যম')
+                    : t('Due date', 'শেষ তারিখ')}
+                </div>
+                <b style={{ color: accent }}>
+                  {receipt
+                    ? translatePaymentMethod(props.paymentMethod)
+                    : props.dueDate
+                      ? formatBnDate(props.dueDate, language)
+                      : '—'}
+                </b>
+                {receipt && props.transactionId && (
+                  <div style={label}>
+                    {t('Transaction', 'লেনদেন')} · {props.transactionId}
+                  </div>
+                )}
               </div>
             </div>
-            <div className="text-right shrink-0">
-              <span
-                className={`inline-block text-[10px] px-2 py-1 bg-emerald-800 text-white font-bold ${isEn ? 'tracking-[0.14em]' : 'tracking-normal'}`}
-                style={{ backgroundColor: '#065f46', color: '#ffffff' }}
-              >
-                {isEn ? 'PAID' : 'পরিশোধিত'}
-              </span>
-              <p className="text-[10px] text-slate-500 mt-2 font-mono">
-                {isEn ? 'Receipt No.' : 'রশিদ নং'} #{receiptId ? receiptId.substring(0, 8).toUpperCase() : '-'}
-              </p>
-            </div>
-          </div>
-        </div>
-
-        {/* Tenant and unit details */}
-        <div className="grid grid-cols-2 divide-x divide-stone-300 border-y border-stone-300 text-xs">
-          <div className="space-y-1 py-3 pr-4">
-            <span className={`text-emerald-800 font-bold text-[10px] uppercase ${isEn ? 'tracking-[0.12em]' : 'tracking-normal'} block`}>
-              {isEn ? 'Tenant Information:' : 'ভাড়াটিয়ার তথ্য:'}
-            </span>
-            <span className="font-semibold text-slate-950 text-sm block">
-              {tenantName || (isEn ? 'Tenant' : 'ভাড়াটিয়া')}
-            </span>
-            <div className="flex items-center gap-1 text-slate-600 text-[11px]">
-              <span>{tenantPhone ? toBnNum(tenantPhone) : '-'}</span>
-            </div>
-          </div>
-          <div className="text-right space-y-1 py-3 pl-4">
-            <span className={`text-emerald-800 font-bold text-[10px] uppercase ${isEn ? 'tracking-[0.12em]' : 'tracking-normal'} block`}>
-              {isEn ? 'Unit & Property:' : 'ইউনিট ও বাড়ি:'}
-            </span>
-            <span className="font-semibold text-slate-950 text-sm block">
-              {unit ? `${isEn ? 'Unit' : 'ইউনিট'} ${toBnNum(unit.unitNumber)}` : '-'}
-            </span>
-            <span className="text-slate-600 text-[11px] block">
-              {property?.name}
-            </span>
-          </div>
-        </div>
-
-        {/* Detailed Breakdown Table */}
-        <div className="border border-stone-300 overflow-hidden text-xs">
-          <div className={`bg-stone-100 px-4 py-2.5 border-b border-stone-300 grid grid-cols-[1fr_auto] items-center gap-3 text-[10px] font-bold text-stone-700 uppercase ${isEn ? 'tracking-[0.14em]' : 'tracking-normal'}`}>
-            <span className="whitespace-nowrap">{isEn ? 'Description' : 'বিবরণ'}</span>
-            <span className="whitespace-nowrap text-right">{isEn ? 'Amount' : 'পরিমাণ'}</span>
-          </div>
-
-          <div className="divide-y divide-stone-200 bg-white">
-            {/* Rent Period */}
-            <div className="px-4 py-2.5 grid grid-cols-[1fr_auto] items-center gap-3 text-slate-700">
-              <span className="whitespace-nowrap">{isEn ? 'Rent Period' : 'ভাড়ার মাস ও সাল'}:</span>
-              <span className="whitespace-nowrap tabular-nums text-right font-semibold text-slate-950 font-mono">
-                {month && year ? `${toBnNum(month)}/${toBnNum(year)}` : '-'}
-              </span>
-            </div>
-
-            {hasBreakdown && (
+            {charges.some(([, n]) => Number(n)) && (
               <>
-                {baseRent !== undefined && (
-                  <div className="px-4 py-2 grid grid-cols-[1fr_auto] items-center gap-3 text-slate-700">
-                    <span className="whitespace-nowrap">{isEn ? 'Base Rent' : 'মূল ভাড়া'}:</span>
-                    <span className="whitespace-nowrap tabular-nums text-right font-medium text-slate-900">{formatCurrency(baseRent, language)}</span>
-                  </div>
-                )}
-
-                {serviceFee > 0 && (
-                  <div className="px-4 py-2 grid grid-cols-[1fr_auto] items-center gap-3 text-slate-700">
-                    <span className="whitespace-nowrap">{isEn ? 'Service Fee' : 'সার্ভিস চার্জ'}:</span>
-                    <span className="whitespace-nowrap tabular-nums text-right font-medium text-slate-900">{formatCurrency(serviceFee, language)}</span>
-                  </div>
-                )}
-
-                {parkingFee > 0 && (
-                  <div className="px-4 py-2 grid grid-cols-[1fr_auto] items-center gap-3 text-slate-700">
-                    <span className="whitespace-nowrap">{isEn ? 'Parking Fee' : 'পার্কিং চার্জ'}:</span>
-                    <span className="whitespace-nowrap tabular-nums text-right font-medium text-slate-900">{formatCurrency(parkingFee, language)}</span>
-                  </div>
-                )}
-
-                {extraCharge > 0 && (
-                  <div className="px-4 py-2 grid grid-cols-[1fr_auto] items-center gap-3 text-slate-700">
-                    <span className="whitespace-nowrap">{isEn ? 'Extra Charge' : 'অন্যান্য চার্জ'}:</span>
-                    <span className="whitespace-nowrap tabular-nums text-right font-medium text-slate-900">{formatCurrency(extraCharge, language)}</span>
-                  </div>
-                )}
-
-                {lateFee !== undefined && lateFee > 0 && (
-                  <div className="px-4 py-2 grid grid-cols-[1fr_auto] items-center gap-3 text-rose-700">
-                    <span className="whitespace-nowrap">{isEn ? 'Late Fee' : 'বিলম্ব ফি'}:</span>
-                    <span className="whitespace-nowrap tabular-nums text-right font-medium">+ {formatCurrency(lateFee, language)}</span>
-                  </div>
-                )}
-
-                {discount > 0 && (
-                  <div className="px-4 py-2 grid grid-cols-[1fr_auto] items-center gap-3 text-emerald-800 font-medium">
-                    <span className="whitespace-nowrap">{isEn ? 'Discount' : 'ছাড়'}:</span>
-                    <span className="whitespace-nowrap tabular-nums text-right">- {formatCurrency(discount, language)}</span>
-                  </div>
-                )}
-
-                {totalAmount !== undefined && (
-                  <div className="px-4 py-2.5 grid grid-cols-[1fr_auto] items-center gap-3 font-semibold text-slate-950 bg-stone-100">
-                    <span className="whitespace-nowrap">{isEn ? 'Total Monthly Bill' : 'মোট মাসিক বিল'}:</span>
-                    <span className="whitespace-nowrap tabular-nums text-right">{formatCurrency(totalAmount, language)}</span>
-                  </div>
+                <div
+                  style={{
+                    ...row,
+                    background: '#eff4f1',
+                    padding: '7px 12px',
+                    fontWeight: 600,
+                  }}
+                >
+                  <span>{t('Description', 'বিবরণ')}</span>
+                  <span>{t('Amount (BDT)', 'পরিমাণ (টাকা)')}</span>
+                </div>
+                {charges.map(([name, n]) =>
+                  Number(n) ? (
+                    <div
+                      key={name}
+                      style={{
+                        ...row,
+                        padding: '6px 12px',
+                        borderBottom: rule,
+                      }}
+                    >
+                      <span>{name}</span>
+                      <span>{money(Number(n))}</span>
+                    </div>
+                  ) : null,
                 )}
               </>
             )}
-
-            {/* Payment Details */}
-            <div className="px-4 py-2 grid grid-cols-[1fr_auto] items-center gap-3 text-slate-700">
-              <span className="whitespace-nowrap">{isEn ? 'Payment Receiving Date' : 'টাকা গ্রহণের তারিখ'}:</span>
-              <span className="whitespace-nowrap tabular-nums text-right font-medium text-slate-900">{formatBnDate(paymentDate, language)}</span>
-            </div>
-
-            <div className="px-4 py-2 grid grid-cols-[1fr_auto] items-center gap-3 text-slate-700">
-              <span className="whitespace-nowrap">{isEn ? 'Payment Method' : 'পেমেন্ট মেথড'}:</span>
-              <span className="whitespace-nowrap tabular-nums text-right font-medium text-slate-900">{translatePaymentMethod(paymentMethod)}</span>
-            </div>
-
-            {transactionId && (
-              <div className="px-4 py-2 grid grid-cols-[1fr_auto] items-center gap-3 text-slate-700">
-                <span className="whitespace-nowrap">{isEn ? 'Transaction ID' : 'ট্রানজেকশন আইডি'}:</span>
-                <span className="whitespace-nowrap tabular-nums text-right font-mono text-slate-900 font-medium">{toBnNum(transactionId)}</span>
+            {props.totalAmount != null && (
+              <div style={{ ...row, padding: '9px 12px 3px', fontWeight: 700 }}>
+                <span>{t('Total bill', 'মোট বিল')}</span>
+                <span>{money(props.totalAmount)}</span>
               </div>
             )}
-
-            {remainingAmount !== undefined && (
-              <div className="px-4 py-2 grid grid-cols-[1fr_auto] items-center gap-3 text-slate-700">
-                <span className="whitespace-nowrap">{isEn ? 'Remaining Due' : 'অবশিষ্ট বকেয়া'}:</span>
-                <span className={`whitespace-nowrap tabular-nums text-right font-bold ${remainingAmount > 0 ? 'text-amber-600' : 'text-emerald-700'}`}>
-                  {formatCurrency(remainingAmount, language)}
+            {(!receipt || props.remainingAmount != null) && (
+              <div style={{ ...row, padding: '3px 12px 10px' }}>
+                <span>
+                  {receipt
+                    ? t('Current balance due', 'বর্তমান বকেয়া')
+                    : t('Already paid', 'পরিশোধিত')}
+                </span>
+                <span>
+                  {money(
+                    receipt ? (props.remainingAmount ?? 0) : props.paidAmount,
+                  )}
                 </span>
               </div>
             )}
-          </div>
-        </div>
-
-        {/* Settlement */}
-        <div
-          className="flex items-center justify-between gap-4 bg-emerald-50 px-4 py-3.5"
-          style={{ backgroundColor: '#ecfdf5' }}
-        >
-          <div className="flex flex-col gap-1 min-w-0">
-            <span className={`text-[10px] text-emerald-900 block font-bold uppercase ${isEn ? 'tracking-[0.14em]' : 'tracking-normal'}`}>
-              {isEn ? 'Amount Paid' : 'পরিশোধিত টাকার পরিমাণ'}
-            </span>
-            <span className="text-2xl font-bold text-emerald-950 leading-tight tabular-nums truncate">
-              {formatCurrency(amountPaid, language)}
-            </span>
-          </div>
-
-          {/* Right: owner signature */}
-          <div className="text-right text-xs text-slate-600 space-y-1 shrink-0">
-            {signatureUrl ? (
-              // eslint-disable-next-line @next/next/no-img-element
-              <img
-                src={signatureUrl}
-                alt={isEn ? 'Owner Signature' : 'মালিকের স্বাক্ষর'}
-                crossOrigin="anonymous"
-                className="h-7 ml-auto object-contain"
-                style={{ maxWidth: '9rem' }}
-              />
-            ) : null}
-            <div className="border-t border-stone-400 w-24 ml-auto" />
-            {owner?.name && (
-              <span className="font-medium text-[11px] text-slate-800 block">
-                {owner.name}
+            <div
+              style={{
+                ...row,
+                alignItems: 'center',
+                borderLeft: '4px solid ' + accent,
+                background: receipt ? '#e5f5ec' : '#fff1e7',
+                padding: '10px 12px',
+                fontSize: 16,
+                fontWeight: 700,
+                color: accent,
+              }}
+            >
+              <span>
+                {receipt
+                  ? t('Amount received', 'গৃহীত টাকা')
+                  : t('Amount payable', 'প্রদেয় টাকা')}
               </span>
+              <span style={{ fontSize: 23 }}>{money(amount)}</span>
+            </div>
+            <div style={{ marginTop: 10 }}>
+              <span style={label}>{t('In words', 'কথায়')}: </span>
+              {takaWords(amount, isEn)}
+            </div>
+            {note && (
+              <div style={{ whiteSpace: 'pre-wrap', marginTop: 12 }}>
+                {note}
+              </div>
+            )}
+          </>
+        )}
+        <footer
+          style={{
+            ...row,
+            alignItems: 'flex-end',
+            marginTop: 28,
+            paddingBottom: 14,
+            borderBottom: '2px solid ' + green,
+          }}
+        >
+          <div style={{ fontSize: 13 }}>
+            {ownerPhone && (
+              <div>
+                <span style={label}>{t('Owner', 'মালিক')} · </span>
+                {toBnNum(ownerPhone)}
+              </div>
+            )}
+            {caretaker && (
+              <div>
+                <span style={label}>{t('Caretaker', 'কেয়ারটেকার')} · </span>
+                {caretaker}
+              </div>
             )}
           </div>
-        </div>
-
-        {note && (
-          <div className="text-xs bg-stone-50 px-3 py-2.5 border-l-2 border-stone-300 text-slate-700">
-            <span className="font-semibold text-slate-900">{isEn ? 'Note' : 'মন্তব্য'}:</span> {note}
+          <div style={{ textAlign: 'center', minWidth: 155, maxWidth: 240 }}>
+            {signatureUrl && (
+              <Image
+                src={signatureUrl}
+                alt=""
+                width={145}
+                height={48}
+                unoptimized
+                loading="eager"
+                style={{ objectFit: 'contain', height: 48, margin: '0 auto' }}
+              />
+            )}
+            <div
+              style={{
+                borderTop: signatureUrl ? rule : undefined,
+                paddingTop: 4,
+                fontWeight: 600,
+              }}
+            >
+              {ownerName}
+            </div>
+            <div style={label}>{t('Property owner', 'বাড়ির মালিক')}</div>
           </div>
-        )}
-
-        {/* Footer Note */}
-        <div className="border-t border-stone-200 pt-3 text-center text-[10px] text-slate-500">
-          {isEn
-            ? 'Thank you for your payment. This is an electronic receipt.'
-            : 'ভাড়া প্রদানের জন্য ধন্যবাদ। এটি একটি ইলেকট্রনিক রশিদ।'}
+        </footer>
+        <div style={{ ...row, ...label, paddingTop: 8 }}>
+          <span>
+            {t('Prepared with', 'প্রস্তুত করেছে')}{' '}
+            <b style={{ color: green }}>BariVara</b>
+          </span>
+          <span>{title}</span>
         </div>
       </div>
     );
-  }
-
-  // mode === 'notice'
-  const {
-    noticeId,
-    createdAt,
-    month,
-    year,
-    dueDate,
-    baseRent,
-    serviceFee = 0,
-    parkingFee = 0,
-    extraCharge = 0,
-    lateFee = 0,
-    discount = 0,
-    totalAmount,
-    paidAmount = 0,
-    remainingAmount,
-  } = props;
-
-  const isFullyPaid = remainingAmount <= 0;
-  const accentColor = isFullyPaid ? '#065f46' : '#b45309';
-  const settlementBg = isFullyPaid ? '#ecfdf5' : '#fffbeb';
-  const settlementText = isFullyPaid ? '#064e3b' : '#78350f';
-
-  return (
-    <div
-      ref={ref}
-      id="canonical-rent-notice"
-      className={`space-y-5 bg-white border border-stone-300 shadow-sm select-none font-document ${className}`}
-      style={{
-        width: CANONICAL_DOCUMENT_WIDTH,
-        padding: '28px',
-        fontFamily: language === 'bn'
-          ? 'var(--font-bengali, "Noto Sans Bengali"), var(--font-inter, "Inter"), -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif'
-          : 'var(--font-inter, "Inter"), var(--font-bengali, "Noto Sans Bengali"), -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif',
-        textRendering: 'optimizeLegibility',
-      }}
-    >
-      {/* Header */}
-      <div className="border-y-[3px] border-emerald-800 py-4">
-        <div className="flex items-start justify-between gap-4">
-          <div className="flex items-center gap-3">
-            <div className="h-11 w-11 shrink-0 overflow-hidden rounded">
-              <Image
-                src="/logo.png"
-                alt="BariVara"
-                width={44}
-                height={44}
-                unoptimized
-                loading="eager"
-                className="w-full h-full object-cover"
-              />
-            </div>
-            <div>
-              <h2 className="text-[22px] font-bold text-slate-950 tracking-tight leading-tight">
-                {property?.name || (isEn ? 'BariVara' : 'বাড়িভাড়া (BariVara)')}
-              </h2>
-              {property?.address && (
-                <p className="text-[11px] text-slate-600 leading-tight mt-1">{property.address}</p>
-              )}
-              {owner?.name && (
-                <p className="text-[11px] text-slate-600 leading-tight mt-0.5">
-                  {isEn ? 'Landlord' : 'মালিক'}: {owner.name}
-                  {owner.phone ? ` (${toBnNum(owner.phone)})` : ''}
-                </p>
-              )}
-              <p className={`text-[10px] font-bold text-emerald-800 uppercase ${isEn ? 'tracking-[0.14em]' : 'tracking-normal'} mt-1.5`}>
-                {isEn ? 'Rent Payment Notice' : 'ভাড়া পরিশোধের নোটিশ'}
-              </p>
-            </div>
-          </div>
-          <div className="text-right shrink-0">
-            <span
-              className={`inline-block text-[10px] px-2 py-1 font-bold ${isEn ? 'tracking-[0.14em]' : 'tracking-normal'}`}
-              style={{ backgroundColor: accentColor, color: '#ffffff' }}
-            >
-              {isFullyPaid
-                ? (isEn ? 'FULLY PAID' : 'পরিশোধিত')
-                : (isEn ? 'PAYMENT DUE' : 'বকেয়া')}
-            </span>
-            <p className="text-[10px] text-slate-500 mt-2 font-mono">
-              {isEn ? 'Notice No.' : 'নোটিশ নং'} #{String(noticeId).substring(0, 8).toUpperCase()}
-            </p>
-            <p className="text-[10px] text-slate-500 mt-0.5">
-              {isEn ? 'Issued' : 'ইস্যুর তারিখ'}:{' '}
-              {createdAt ? formatBnDate(createdAt, language) : '-'}
-            </p>
-          </div>
-        </div>
-      </div>
-
-      {/* Rent period, due date, tenant and unit details */}
-      <div className="border-y border-stone-300 divide-y divide-stone-300 text-xs">
-        <div className="grid grid-cols-2 divide-x divide-stone-300">
-          <div className="space-y-1 py-3 pr-4">
-            <span className={`text-emerald-800 font-bold text-[10px] uppercase ${isEn ? 'tracking-[0.12em]' : 'tracking-normal'} block`}>
-              {isEn ? 'Rent Month:' : 'ভাড়ার মাস:'}
-            </span>
-            <span className="font-semibold text-slate-950 text-sm block">
-              {getMonthLabel(month, year)}
-            </span>
-          </div>
-          <div className="text-right space-y-1 py-3 pl-4">
-            <span className={`font-bold text-[10px] uppercase ${isEn ? 'tracking-[0.12em]' : 'tracking-normal'} block`} style={{ color: '#be123c' }}>
-              {isEn ? 'Payment Due Date:' : 'পরিশোধের শেষ তারিখ:'}
-            </span>
-            <span className="font-semibold text-sm block" style={{ color: '#9f1239' }}>
-              {dueDate ? formatBnDate(dueDate, language) : '-'}
-            </span>
-          </div>
-        </div>
-
-        <div className="grid grid-cols-2 divide-x divide-stone-300">
-          <div className="space-y-1 py-3 pr-4">
-            <span className={`text-emerald-800 font-bold text-[10px] uppercase ${isEn ? 'tracking-[0.12em]' : 'tracking-normal'} block`}>
-              {isEn ? 'Billed To (Tenant):' : 'ভাড়াটিয়া:'}
-            </span>
-            <span className="font-semibold text-slate-950 text-sm block">
-              {tenantName || (isEn ? 'Tenant' : 'ভাড়াটিয়া')}
-            </span>
-            <span className="text-slate-600 text-[11px] block">
-              {tenantPhone ? toBnNum(tenantPhone) : '-'}
-            </span>
-          </div>
-          <div className="text-right space-y-1 py-3 pl-4">
-            <span className={`text-emerald-800 font-bold text-[10px] uppercase ${isEn ? 'tracking-[0.12em]' : 'tracking-normal'} block`}>
-              {isEn ? 'Unit & Property:' : 'ইউনিট ও বাড়ি:'}
-            </span>
-            <span className="font-semibold text-slate-950 text-sm block">
-              {unit ? `${isEn ? 'Unit' : 'ইউনিট'} ${toBnNum(unit.unitNumber)}` : '-'}
-            </span>
-            <span className="text-slate-600 text-[11px] block">
-              {property?.name}
-            </span>
-          </div>
-        </div>
-      </div>
-
-      {/* Itemized Charges Table */}
-      <div className="border border-stone-300 overflow-hidden text-xs">
-        <div className={`bg-stone-100 px-4 py-2.5 border-b border-stone-300 grid grid-cols-[1fr_auto] items-center gap-3 text-[10px] font-bold text-stone-700 uppercase ${isEn ? 'tracking-[0.14em]' : 'tracking-normal'}`}>
-          <span className="whitespace-nowrap">{isEn ? 'Itemized Charges' : 'ভাড়ার হিসাব ও বিবরণী'}</span>
-          <span className="whitespace-nowrap text-right">{isEn ? 'Amount' : 'পরিমাণ'}</span>
-        </div>
-
-        <div className="divide-y divide-stone-200 bg-white">
-          <div className="px-4 py-2 grid grid-cols-[1fr_auto] items-center gap-3 text-slate-700">
-            <span className="whitespace-nowrap">{isEn ? 'Base Rent' : 'মূল ভাড়া'}:</span>
-            <span className="whitespace-nowrap tabular-nums text-right font-medium text-slate-900">{formatCurrency(baseRent, language)}</span>
-          </div>
-
-          {serviceFee > 0 && (
-            <div className="px-4 py-2 grid grid-cols-[1fr_auto] items-center gap-3 text-slate-700">
-              <span className="whitespace-nowrap">{isEn ? 'Service Fee' : 'সার্ভিস চার্জ'}:</span>
-              <span className="whitespace-nowrap tabular-nums text-right font-medium text-slate-900">{formatCurrency(serviceFee, language)}</span>
-            </div>
-          )}
-
-          {parkingFee > 0 && (
-            <div className="px-4 py-2 grid grid-cols-[1fr_auto] items-center gap-3 text-slate-700">
-              <span className="whitespace-nowrap">{isEn ? 'Parking Fee' : 'পার্কিং চার্জ'}:</span>
-              <span className="whitespace-nowrap tabular-nums text-right font-medium text-slate-900">{formatCurrency(parkingFee, language)}</span>
-            </div>
-          )}
-
-          {extraCharge > 0 && (
-            <div className="px-4 py-2 grid grid-cols-[1fr_auto] items-center gap-3 text-slate-700">
-              <span className="whitespace-nowrap">{isEn ? 'Extra Charges' : 'অন্যান্য চার্জ'}:</span>
-              <span className="whitespace-nowrap tabular-nums text-right font-medium text-slate-900">{formatCurrency(extraCharge, language)}</span>
-            </div>
-          )}
-
-          {lateFee !== undefined && lateFee > 0 && (
-            <div className="px-4 py-2 grid grid-cols-[1fr_auto] items-center gap-3 text-rose-700">
-              <span className="whitespace-nowrap">{isEn ? 'Late Fee' : 'বিলম্ব ফি'}:</span>
-              <span className="whitespace-nowrap tabular-nums text-right font-medium">+ {formatCurrency(lateFee, language)}</span>
-            </div>
-          )}
-
-          {discount > 0 && (
-            <div className="px-4 py-2 grid grid-cols-[1fr_auto] items-center gap-3 text-emerald-800 font-medium">
-              <span className="whitespace-nowrap">{isEn ? 'Discount' : 'ডিসকাউন্ট'}:</span>
-              <span className="whitespace-nowrap tabular-nums text-right">- {formatCurrency(discount, language)}</span>
-            </div>
-          )}
-
-          <div className="px-4 py-2.5 grid grid-cols-[1fr_auto] items-center gap-3 font-semibold text-slate-950 bg-stone-100">
-            <span className="whitespace-nowrap">{isEn ? 'Total Bill for Month' : 'এই মাসের মোট বিল'}:</span>
-            <span className="whitespace-nowrap tabular-nums text-right">{formatCurrency(totalAmount, language)}</span>
-          </div>
-
-          {paidAmount > 0 && (
-            <div className="px-4 py-2 grid grid-cols-[1fr_auto] items-center gap-3 text-emerald-800 font-medium">
-              <span className="whitespace-nowrap">{isEn ? 'Paid So Far' : 'পূর্বে পরিশোধিত ভাড়া'}:</span>
-              <span className="whitespace-nowrap tabular-nums text-right">- {formatCurrency(paidAmount, language)}</span>
-            </div>
-          )}
-        </div>
-      </div>
-
-      {/* Settlement */}
-      <div
-        className="flex items-center justify-between gap-4 px-4 py-3.5"
-        style={{ backgroundColor: settlementBg }}
-      >
-        <div className="flex flex-col gap-1 min-w-0">
-          <span
-            className={`text-[10px] block font-bold uppercase ${isEn ? 'tracking-[0.14em]' : 'tracking-normal'}`}
-            style={{ color: settlementText }}
-          >
-            {isEn ? 'Total Balance Due' : 'সর্বমোট প্রদেয় বকেয়া'}
-          </span>
-          <span className="text-2xl font-bold block leading-tight tabular-nums truncate" style={{ color: settlementText }}>
-            {formatCurrency(remainingAmount, language)}
-          </span>
-          <span className="text-[11px] block leading-normal mt-0.5" style={{ color: accentColor }}>
-            {isFullyPaid
-              ? (isEn ? 'Fully paid. No payment required.' : 'সম্পূর্ণ পরিশোধিত। কোনো বকেয়া নেই।')
-              : (isEn ? 'Please pay before the due date.' : 'অনুগ্রহ করে শেষ তারিখের মধ্যে পরিশোধ করুন।')}
-          </span>
-        </div>
-
-        <div className="text-right text-xs text-slate-600 space-y-1 shrink-0">
-          {signatureUrl ? (
-            // eslint-disable-next-line @next/next/no-img-element
-            <img
-              src={signatureUrl}
-              alt={isEn ? 'Owner Signature' : 'মালিকের স্বাক্ষর'}
-              crossOrigin="anonymous"
-              className="h-7 ml-auto object-contain"
-              style={{ maxWidth: '9rem' }}
-            />
-          ) : null}
-          <div className="border-t border-stone-400 w-24 ml-auto" />
-          <span className="font-medium text-[11px] text-slate-800 block">
-            {owner?.name || (isEn ? 'Landlord' : 'বাড়িওয়ালা')}
-          </span>
-          <span className="text-[10px] text-slate-500 block">
-            {isEn ? 'Authorized Signatory' : 'অনুরোধকারী / বাড়িওয়ালা'}
-          </span>
-        </div>
-      </div>
-
-      {!isFullyPaid && (
-        <div className="text-xs bg-stone-50 px-3 py-2.5 border-l-2 border-stone-300 text-slate-700">
-          <span className="font-semibold text-slate-900">
-            {isEn ? 'Payment Instructions' : 'পেমেন্ট নির্দেশিকা'}:
-          </span>{' '}
-          {isEn
-            ? 'Please pay via Cash or Bank Transfer to the landlord directly before the deadline.'
-            : 'নির্ধারিত শেষ তারিখের মধ্যে ক্যাশ অথবা ব্যাংক ট্রান্সফারের মাধ্যমে বাড়িওয়ালার নিকট ভাড়া পরিশোধ করুন।'}
-        </div>
-      )}
-
-      {/* Footer Note */}
-      <div className="border-t border-stone-200 pt-3 text-center text-[10px] text-slate-500">
-        {isEn
-          ? 'This is an electronic payment notice, not a receipt.'
-          : 'এটি একটি ইলেকট্রনিক ভাড়ার নোটিশ, রশিদ নয়।'}
-      </div>
-    </div>
-  );
-});
+  },
+);
