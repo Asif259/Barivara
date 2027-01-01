@@ -1,6 +1,9 @@
-import { RiCloseLine } from '@remixicon/react';
+import { useState } from 'react';
+import { RiCloseLine, RiWhatsappLine } from '@remixicon/react';
 import { Button } from '@/components/ui/button';
-import { getWhatsAppShareUrl } from '@/lib/whatsapp-receipt';
+import { Button as BoardButton } from '@/components/base/buttons/button';
+import { useTranslation } from '@/lib/translations';
+import { getWhatsAppShareUrl, openWhatsAppUrl } from '@/lib/whatsapp-receipt';
 
 export interface NoticeRecipient {
   phone: string;
@@ -15,6 +18,62 @@ interface GeneralNoticeRecipientsProps {
   message: string;
   status: 'pending' | 'error' | 'success';
   en: boolean;
+}
+
+function getWhatsAppWebChatUrl(phone: string, message: string) {
+  const params = new URLSearchParams({ phone, text: message });
+  return `https://web.whatsapp.com/send?${params}`;
+}
+
+function WhatsAppWebChats({ recipients, message, en }: {
+  recipients: NoticeRecipient[];
+  message: string;
+  en: boolean;
+}) {
+  const t = useTranslation(en ? 'en' : 'bn');
+  const [openedPhones, setOpenedPhones] = useState<string[]>([]);
+  const [blocked, setBlocked] = useState(false);
+  const remaining = recipients.filter(({ phone }) => !openedPhones.includes(phone));
+
+  const openChats = (chats: NoticeRecipient[]) => {
+    const newlyOpened: string[] = [];
+    for (const { phone } of chats) {
+      // Keep tab creation inside the click event so it has user activation.
+      if (!openWhatsAppUrl(getWhatsAppWebChatUrl(phone, message)).opened) break;
+      newlyOpened.push(phone);
+    }
+    setOpenedPhones([...openedPhones, ...newlyOpened]);
+    setBlocked(newlyOpened.length < chats.length);
+  };
+
+  return (
+    <div className="space-y-2">
+      <div className="flex flex-wrap gap-2">
+        <BoardButton
+          type="button"
+          variant="secondary"
+          leadingIcon={RiWhatsappLine}
+          disabled={!remaining.length}
+          onClick={() => openChats(remaining)}
+        >
+          {t.openAllWhatsAppWebChats}
+        </BoardButton>
+        <BoardButton
+          type="button"
+          variant="secondary"
+          disabled={!remaining.length}
+          onClick={() => openChats(remaining.slice(0, 1))}
+        >
+          {t.openNextWhatsAppWebChat}
+        </BoardButton>
+      </div>
+      <p role="status" className="text-caption-1-regular text-text-secondary">
+        {blocked && remaining.length > 0
+          ? t.whatsAppWebChatsBlocked
+          : t.whatsAppWebChatsOpened(recipients.length - remaining.length, recipients.length)}
+      </p>
+    </div>
+  );
 }
 
 export function GeneralNoticeRecipients({
@@ -47,7 +106,7 @@ export function GeneralNoticeRecipients({
                 <li key={phone} className="flex items-center rounded-lg border border-border-button-default">
                   <a
                     className="flex flex-col rounded-l-lg px-3 py-2 hover:underline"
-                    href={getWhatsAppShareUrl(phone, message)}
+                    href={message ? getWhatsAppWebChatUrl(phone, message) : getWhatsAppShareUrl(phone, '')}
                     target="_blank"
                     rel="noopener noreferrer"
                   >
@@ -67,6 +126,9 @@ export function GeneralNoticeRecipients({
               );
             })}
           </ul>
+          {status === 'success' && message && (
+            <WhatsAppWebChats key={message} recipients={selected} message={message} en={en} />
+          )}
         </>
       )}
       {recipients.some(({ phone }) => removedPhones.includes(phone)) && (
