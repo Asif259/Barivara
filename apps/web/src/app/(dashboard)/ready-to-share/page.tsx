@@ -12,6 +12,7 @@ import {
   RiWhatsappLine,
 } from '@remixicon/react';
 import { getFileDownloadUrl } from '@/lib/file-upload';
+import { GeneralNoticeRecipients, type NoticeRecipient } from '@/components/documents/general-notice-recipients';
 import { downloadPdf } from '@/components/documents/document-export';
 import { toPng } from 'html-to-image';
 import { toast } from 'sonner';
@@ -22,7 +23,7 @@ import {
   waitForRenderReady,
 } from '@/components/documents/rent-document';
 import { apiClient } from '@/lib/api';
-import type { ApiResponse, MonthlyRent, Payment, Property } from '@/lib/types';
+import type { ApiResponse, MonthlyRent, Payment, Property, Tenant } from '@/lib/types';
 import { formatCurrency, sortByUnitNumber } from '@/lib/utils';
 import { useTranslation } from '@/lib/translations';
 import {
@@ -34,7 +35,7 @@ import {
   type GeneralNoticeCategory,
 } from '@/lib/whatsapp-receipt';
 import { useAuthStore } from '@/stores/auth-store';
-import { useLanguageStore } from '@/stores/language-store';
+import { useLanguageStore, type Language } from '@/stores/language-store';
 import { cx } from '@/utils/cx';
 
 type ShareKind = 'invoices' | 'general' | 'payments';
@@ -229,7 +230,16 @@ function ShareQueue({ ownerId }: { ownerId: string }) {
 
   const [kind, setKind] = useState<ShareKind>('invoices');
   const [page, setPage] = useState(1);
-  const [draftLanguage, setDraftLanguage] = useState<'bn' | 'en'>(language);
+  const [languageOverride, setLanguageOverride] = useState<{
+    appLanguage: Language;
+    documentLanguage: Language;
+  }>();
+  const draftLanguage = languageOverride?.appLanguage === language
+    ? languageOverride.documentLanguage
+    : language;
+  if (languageOverride && languageOverride.appLanguage !== language) {
+    setLanguageOverride(undefined);
+  }
   const [previewMode, setPreviewMode] = useState<'message' | 'template'>('message');
   const [selectedId, setSelectedId] = useState<string>();
   const [customNotices, setCustomNotices] = useState<Record<string, string>>({});
@@ -247,10 +257,18 @@ function ShareQueue({ ownerId }: { ownerId: string }) {
   const [generalCategory, setGeneralCategory] = useState<GeneralNoticeCategory>('ANNOUNCEMENT');
   const [generalPropertyId, setGeneralPropertyId] = useState<string>('');
   const [generalRecipient, setGeneralRecipient] = useState<string>('');
-  const [generalPhone, setGeneralPhone] = useState<string>('');
+  const [removedPhonesByProperty, setRemovedPhonesByProperty] = useState<Record<string, string[]>>({});
+  const [downloadedDraft, setDownloadedDraft] = useState<string>();
   const [generalEffectiveDate, setGeneralEffectiveDate] = useState<string>('');
-  const [generalTitle, setGeneralTitle] = useState<string>('');
-  const [generalBody, setGeneralBody] = useState<string>('');
+  const [generalPreset, setGeneralPreset] = useState<(typeof GENERAL_PRESETS)[number]>();
+  const [customGeneralTitle, setCustomGeneralTitle] = useState<string>();
+  const [customGeneralBody, setCustomGeneralBody] = useState<string>();
+  const generalTitle = customGeneralTitle
+    ?? (draftLanguage === 'en' ? generalPreset?.titleEn : generalPreset?.titleBn)
+    ?? '';
+  const generalBody = customGeneralBody
+    ?? (draftLanguage === 'en' ? generalPreset?.bodyEn : generalPreset?.bodyBn)
+    ?? '';
   const ledgerRef=useRef<HTMLDivElement>(null);
   const generalExportRef = useRef<HTMLDivElement>(null);
 
@@ -265,6 +283,44 @@ function ShareQueue({ ownerId }: { ownerId: string }) {
 
   const selectedProperty =
     propertiesQuery.data?.find((p) => p.id === generalPropertyId) ?? propertiesQuery.data?.[0] ?? null;
+
+  const propertyId = selectedProperty?.id ?? '';
+  const removedPhones = removedPhonesByProperty[propertyId] ?? [];
+  const recipientsQuery = useQuery({
+    queryKey: ['ready-to-share-recipients', ownerId, propertyId],
+    enabled: kind === 'general' && Boolean(propertyId),
+    queryFn: async ({ signal }) => {
+      const recipients: NoticeRecipient[] = [];
+      let page = 1;
+      let totalPages = 1;
+      do {
+        const { data } = await apiClient.get<ApiResponse<Tenant[]>>('/tenants', {
+          params: { propertyId, page, limit: 100 },
+          signal,
+        });
+        for (const tenant of data.data ?? []) {
+          const phone = formatWhatsAppPhone(tenant.phone);
+          if (tenant.isActive && tenant.currentProperty?.id === propertyId && tenant.currentUnit && phone) {
+            recipients.push({ phone, flatNumber: tenant.currentUnit.unitNumber });
+          }
+        }
+        totalPages = data.meta?.totalPages ?? 1;
+        page += 1;
+      } while (page <= totalPages);
+
+      const byPhone = new Map<string, NoticeRecipient>();
+      for (const recipient of sortByUnitNumber(recipients, (item) => item.flatNumber)) {
+        const existing = byPhone.get(recipient.phone);
+        if (existing) {
+          const flats = existing.flatNumber.split(', ');
+          if (!flats.includes(recipient.flatNumber)) existing.flatNumber += `, ${recipient.flatNumber}`;
+        } else {
+          byPhone.set(recipient.phone, recipient);
+        }
+      }
+      return [...byPhone.values()];
+    },
+  });
 
   const queue = useQuery({
     queryKey: ['ready-to-share', ownerId, kind, page],
@@ -371,6 +427,7 @@ function ShareQueue({ ownerId }: { ownerId: string }) {
             if(error instanceof Error && error.name==='AbortError')return
           }
         }
+        if (selected && kind !== 'general') setDownloadedDraft(`${kind}:${selected.id}`);
         toast.info(en?'Attach the downloaded image in WhatsApp':'ডাউনলোড করা ছবিটি হোয়াটসঅ্যাপে সংযুক্ত করুন')
       }
       const link = document.createElement('a');
@@ -391,17 +448,37 @@ function ShareQueue({ ownerId }: { ownerId: string }) {
     </Button>
     <Button variant="outline" disabled={busy} onClick={()=>void exportDocument('pdf')}>PDF ↓</Button>
     <Button variant="outline" disabled={busy} onClick={()=>void exportDocument('print')}>{en?'Print':'প্রিন্ট'}</Button>
-    <Button variant="outline" disabled={busy} onClick={()=>void exportDocument('share')}>{en?'Share image':'ছবি শেয়ার'}</Button>
   </>
 
   const applyPreset = (preset: (typeof GENERAL_PRESETS)[number]) => {
-    const useEn = draftLanguage === 'en';
     setGeneralCategory(preset.category);
-    setGeneralTitle(useEn ? preset.titleEn : preset.titleBn);
-    setGeneralBody(useEn ? preset.bodyEn : preset.bodyBn);
+    setGeneralPreset(preset);
+    setCustomGeneralTitle(undefined);
+    setCustomGeneralBody(undefined);
   };
 
-  const generalWhatsAppPhone = formatWhatsAppPhone(generalPhone);
+  const documentLanguageSelect = (
+    <select
+      className="rounded-lg border border-border-button-default bg-background-primary-default px-2.5 py-1.5 text-caption-1-semibold text-text-primary"
+      aria-label={en ? 'Document and message language' : 'নথি ও বার্তার ভাষা'}
+      value={draftLanguage}
+      disabled={isDownloading}
+      onChange={(event) => setLanguageOverride({
+        appLanguage: language,
+        documentLanguage: event.target.value === 'en' ? 'en' : 'bn',
+      })}
+    >
+      <option value="bn">বাংলা</option>
+      <option value="en">English</option>
+    </select>
+  );
+
+  const shareImageButton = (
+    <Button disabled={busy} onClick={() => void exportDocument('share')}>
+      <RiWhatsappLine className="size-4" />
+      {en ? 'Share image via WhatsApp' : 'হোয়াটসঅ্যাপে ছবি শেয়ার'}
+    </Button>
+  );
 
   return (
     <section className="space-y-5">
@@ -562,23 +639,18 @@ function ShareQueue({ ownerId }: { ownerId: string }) {
               </div>
             </div>
 
-            {/* Optional direct phone */}
-            <div className="space-y-1.5">
-              <label htmlFor="general-phone" className="block text-caption-1-semibold text-text-primary">
-                {en ? 'WhatsApp number' : 'হোয়াটসঅ্যাপ নম্বর'}
-                <span className="ml-1.5 font-normal text-text-tertiary">
-                  ({en ? 'optional — leave empty to pick a contact or group' : 'ঐচ্ছিক'})
-                </span>
-              </label>
-              <input
-                id="general-phone"
-                type="tel"
-                value={generalPhone}
-                onChange={(e) => setGeneralPhone(e.target.value)}
-                placeholder="01712-345678"
-                className="w-full rounded-lg border border-border-button-default bg-background-primary-default px-3 py-2 text-base sm:text-sm text-text-primary tabular-nums placeholder:text-text-tertiary focus:border-accent-600 focus:outline-none focus:ring-2 focus:ring-accent-600/20"
-              />
-            </div>
+            <GeneralNoticeRecipients
+              recipients={recipientsQuery.data ?? []}
+              removedPhones={removedPhones}
+              onRemove={(phone) => setRemovedPhonesByProperty((previous) => ({
+                ...previous,
+                [propertyId]: [...(previous[propertyId] ?? []), phone],
+              }))}
+              onRestore={() => setRemovedPhonesByProperty((previous) => ({ ...previous, [propertyId]: [] }))}
+              message={previewMode === 'template' ? '' : generalMessageText}
+              status={propertyId ? recipientsQuery.status : propertiesQuery.status}
+              en={en}
+            />
 
             {/* Subject */}
             <div className="space-y-1.5">
@@ -589,7 +661,7 @@ function ShareQueue({ ownerId }: { ownerId: string }) {
                 id="general-title"
                 type="text"
                 value={generalTitle}
-                onChange={(e) => setGeneralTitle(e.target.value)}
+                onChange={(e) => setCustomGeneralTitle(e.target.value)}
                 placeholder={en ? 'e.g. Updated main gate closing hours' : 'যেমন: প্রধান গেট বন্ধের নতুন সময়সূচি'}
                 className="w-full rounded-lg border border-border-button-default bg-background-primary-default px-3 py-2 text-base sm:text-sm text-text-primary placeholder:text-text-tertiary focus:border-accent-600 focus:outline-none focus:ring-2 focus:ring-accent-600/20"
               />
@@ -604,7 +676,7 @@ function ShareQueue({ ownerId }: { ownerId: string }) {
                 id="general-body"
                 rows={5}
                 value={generalBody}
-                onChange={(e) => setGeneralBody(e.target.value)}
+                onChange={(e) => setCustomGeneralBody(e.target.value)}
                 placeholder={
                   en
                     ? 'Write the announcement, rule update, or instructions clearly…'
@@ -626,23 +698,7 @@ function ShareQueue({ ownerId }: { ownerId: string }) {
                   {en ? 'Updates live as you compose.' : 'লেখার সাথে সাথে স্বয়ংক্রিয়ভাবে হালনাগাদ হয়।'}
                 </p>
               </div>
-              <select
-                className="rounded-lg border border-border-button-default bg-background-primary-default px-2.5 py-1.5 text-caption-1-semibold text-text-primary"
-                aria-label={en ? 'Message language' : 'বার্তার ভাষা'}
-                value={draftLanguage}
-                onChange={(event) => {
-                  const english=event.target.value==='en'
-                  const preset=GENERAL_PRESETS.find(p=>[p.titleBn,p.titleEn].includes(generalTitle)&&[p.bodyBn,p.bodyEn].includes(generalBody))
-                  if(preset){
-                    setGeneralTitle(english?preset.titleEn:preset.titleBn)
-                    setGeneralBody(english?preset.bodyEn:preset.bodyBn)
-                  }
-                  setDraftLanguage(english?'en':'bn')
-                }}
-              >
-                <option value="bn">বাংলা</option>
-                <option value="en">English</option>
-              </select>
+              {documentLanguageSelect}
             </div>
 
             <div className="inline-flex rounded-lg border border-border-button-default bg-background-secondary-default p-1 gap-1">
@@ -699,20 +755,22 @@ function ShareQueue({ ownerId }: { ownerId: string }) {
             )}
 
             <div className="flex flex-wrap items-center gap-2 pt-1">
-              <a
-                className="inline-flex items-center gap-1.5 rounded-lg bg-accent-600 px-3.5 py-2 text-body-medium text-white hover:bg-accent-700 transition-colors"
-                href={getWhatsAppShareUrl(generalWhatsAppPhone || null, generalMessageText)}
-                target="_blank"
-                rel="noopener noreferrer"
-              >
-                <RiWhatsappLine className="size-4" />
-                {en ? 'Open WhatsApp' : 'হোয়াটসঅ্যাপ খুলুন'}
-              </a>
+              {previewMode === 'template' ? shareImageButton : (
+                <a
+                  className="inline-flex items-center gap-1.5 rounded-lg bg-accent-600 px-3.5 py-2 text-body-medium text-white hover:bg-accent-700 transition-colors"
+                  href={getWhatsAppShareUrl(null, generalMessageText)}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                >
+                  <RiWhatsappLine className="size-4" />
+                  {en ? 'Choose WhatsApp contact or group' : 'হোয়াটসঅ্যাপ পরিচিতি বা গ্রুপ বাছুন'}
+                </a>
+              )}
               <Button variant="outline" onClick={() => void handleCopyMessage()} className="gap-1.5">
                 {copied ? <RiCheckLine className="size-4 text-status-success" /> : <RiFileCopyLine className="size-4" />}
                 {copied ? (en ? 'Copied' : 'কপি হয়েছে') : (en ? 'Copy message' : 'বার্তা কপি')}
               </Button>
-{exportButtons}
+              {exportButtons}
             </div>
           </div>
         </div>
@@ -801,15 +859,7 @@ function ShareQueue({ ownerId }: { ownerId: string }) {
                         : (en ? 'Payment receipt draft' : 'মানি রিসিট খসড়া')}
                     </p>
                   </div>
-                  <select
-                    className="rounded-lg border border-border-button-default bg-background-primary-default px-2.5 py-1.5 text-caption-1-semibold text-text-primary"
-                    aria-label={en ? 'Message language' : 'বার্তার ভাষা'}
-                    value={draftLanguage}
-                    onChange={(event) => setDraftLanguage(event.target.value === 'en' ? 'en' : 'bn')}
-                  >
-                    <option value="bn">বাংলা</option>
-                    <option value="en">English</option>
-                  </select>
+                  {documentLanguageSelect}
                 </div>
 
                 {/* Preview Mode Switcher */}
@@ -948,15 +998,16 @@ function ShareQueue({ ownerId }: { ownerId: string }) {
                 )}
 
                 <div className="flex flex-wrap items-center gap-2 pt-1">
-                  {selected.phone && (
+                  {previewMode === 'template' && shareImageButton}
+                  {selected.phone && (previewMode !== 'template' || downloadedDraft === `${kind}:${selected.id}`) && (
                     <a
                       className="inline-flex items-center gap-1.5 rounded-lg bg-accent-600 px-3.5 py-2 text-body-medium text-white hover:bg-accent-700 transition-colors"
-                      href={getWhatsAppShareUrl(selected.phone, messageText)}
+                      href={getWhatsAppShareUrl(selected.phone, previewMode === 'template' ? '' : messageText)}
                       target="_blank"
                       rel="noopener noreferrer"
                     >
                       <RiWhatsappLine className="size-4" />
-                      {en ? 'Open WhatsApp' : 'হোয়াটসঅ্যাপ খুলুন'}
+                      {en ? 'Open WhatsApp chat' : 'হোয়াটসঅ্যাপ চ্যাট খুলুন'}
                     </a>
                   )}
                   <Button variant="outline" onClick={() => void handleCopyMessage()} className="gap-1.5">
