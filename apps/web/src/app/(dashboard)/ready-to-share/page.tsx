@@ -13,6 +13,7 @@ import {
 } from '@remixicon/react';
 import { getFileDownloadUrl } from '@/lib/file-upload';
 import { GeneralNoticeRecipients, type NoticeRecipient } from '@/components/documents/general-notice-recipients';
+import { ScrollFade, useScrollFade } from '@/components/foundations/scroll-fade/scroll-fade';
 import { downloadPdf } from '@/components/documents/document-export';
 import { toPng } from 'html-to-image';
 import { toast } from 'sonner';
@@ -212,6 +213,24 @@ function ScaledDocumentPreview({ children }: { children: React.ReactNode }) {
         >
           {children}
         </div>
+      </div>
+    </div>
+  );
+}
+
+function StickyPreview({ heading, children }: {
+  heading: React.ReactNode;
+  children: React.ReactNode;
+}) {
+  const fade = useScrollFade();
+  return (
+    <div className="flex min-w-0 flex-col gap-4 rounded-2xl border border-border-button-default bg-background-primary-default p-4 sm:p-5 lg:sticky lg:top-7 lg:max-h-[calc(100dvh-7.5rem)]">
+      {heading}
+      <div className="relative min-h-0 lg:flex-auto">
+        <div onScroll={fade.onScroll} className="space-y-4 lg:h-full lg:overflow-y-auto">
+          {children}
+        </div>
+        <ScrollFade progress={fade.progress} className="hidden lg:block" />
       </div>
     </div>
   );
@@ -643,12 +662,13 @@ function ShareQueue({ ownerId }: { ownerId: string }) {
               key={propertyId}
               recipients={recipientsQuery.data ?? []}
               removedPhones={removedPhones}
-              onRemove={(phone) => setRemovedPhonesByProperty((previous) => ({
+              onSelectionChange={(excludedPhones) => setRemovedPhonesByProperty((previous) => ({
                 ...previous,
-                [propertyId]: [...(previous[propertyId] ?? []), phone],
+                [propertyId]: excludedPhones,
               }))}
-              onRestore={() => setRemovedPhonesByProperty((previous) => ({ ...previous, [propertyId]: [] }))}
-              message={previewMode === 'template' ? '' : generalMessageText}
+              message={previewMode === 'template' ? null : generalMessageText}
+              onDownloadImage={() => void exportDocument('png')}
+              imageBusy={busy}
               status={propertyId ? recipientsQuery.status : propertiesQuery.status}
               en={en}
             />
@@ -689,7 +709,7 @@ function ShareQueue({ ownerId }: { ownerId: string }) {
           </div>
 
           {/* Right: Live Preview & Export */}
-          <div className="space-y-4 rounded-2xl border border-border-button-default bg-background-primary-default p-4 sm:p-5">
+          <StickyPreview heading={
             <div className="flex flex-wrap items-center justify-between gap-3 pb-3 border-b border-separator-border">
               <div className="min-w-0">
                 <h2 className="text-headline-semibold text-text-primary truncate">
@@ -701,7 +721,7 @@ function ShareQueue({ ownerId }: { ownerId: string }) {
               </div>
               {documentLanguageSelect}
             </div>
-
+          }>
             <div className="inline-flex rounded-lg border border-border-button-default bg-background-secondary-default p-1 gap-1">
               <button
                 type="button"
@@ -773,7 +793,7 @@ function ShareQueue({ ownerId }: { ownerId: string }) {
               </Button>
               {exportButtons}
             </div>
-          </div>
+          </StickyPreview>
         </div>
       ) : (
         <>
@@ -848,7 +868,7 @@ function ShareQueue({ ownerId }: { ownerId: string }) {
             </ul>
 
             {selected && !queue.isError && (
-              <div className="space-y-4 rounded-2xl border border-border-button-default bg-background-primary-default p-4 sm:p-5">
+              <StickyPreview heading={
                 <div className="flex flex-wrap items-center justify-between gap-3 pb-3 border-b border-separator-border">
                   <div className="min-w-0">
                     <h2 className="text-headline-semibold text-text-primary truncate">
@@ -862,7 +882,7 @@ function ShareQueue({ ownerId }: { ownerId: string }) {
                   </div>
                   {documentLanguageSelect}
                 </div>
-
+              }>
                 {/* Preview Mode Switcher */}
                 <div className="inline-flex rounded-lg border border-border-button-default bg-background-secondary-default p-1 gap-1">
                   <button
@@ -1023,7 +1043,7 @@ function ShareQueue({ ownerId }: { ownerId: string }) {
                       : (en ? 'Mark as shared' : 'শেয়ার হিসেবে চিহ্নিত করুন')}
                   </Button>
                 </div>
-              </div>
+              </StickyPreview>
             )}
           </div>
 
