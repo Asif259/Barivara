@@ -1,9 +1,11 @@
 import { useState } from 'react';
-import { RiCloseLine, RiWhatsappLine } from '@remixicon/react';
+import { RiCheckLine, RiWhatsappLine } from '@remixicon/react';
 import { Button } from '@/components/ui/button';
 import { Button as BoardButton } from '@/components/base/buttons/button';
+import { Checkbox } from '@/components/base/checkbox/checkbox';
+import { cx } from '@/utils/cx';
 import { useTranslation } from '@/lib/translations';
-import { getWhatsAppShareUrl, openWhatsAppUrl } from '@/lib/whatsapp-receipt';
+import { openWhatsAppUrl } from '@/lib/whatsapp-receipt';
 
 export interface NoticeRecipient {
   phone: string;
@@ -13,21 +15,23 @@ export interface NoticeRecipient {
 interface GeneralNoticeRecipientsProps {
   recipients: NoticeRecipient[];
   removedPhones: string[];
-  onRemove: (phone: string) => void;
-  onRestore: () => void;
-  message: string;
+  onSelectionChange: (excludedPhones: string[]) => void;
+  message: string | null;
+  onDownloadImage: () => void;
+  imageBusy: boolean;
   status: 'pending' | 'error' | 'success';
   en: boolean;
 }
 
-function getWhatsAppWebChatUrl(phone: string, message: string) {
-  const params = new URLSearchParams({ phone, text: message });
+function getWhatsAppWebChatUrl(phone: string, message: string | null) {
+  const params = new URLSearchParams({ phone });
+  if (message) params.set('text', message);
   return `https://web.whatsapp.com/send?${params}`;
 }
 
 function WhatsAppWebChats({ recipients, message, en }: {
   recipients: NoticeRecipient[];
-  message: string;
+  message: string | null;
   en: boolean;
 }) {
   const t = useTranslation(en ? 'en' : 'bn');
@@ -53,6 +57,7 @@ function WhatsAppWebChats({ recipients, message, en }: {
           type="button"
           variant="secondary"
           leadingIcon={RiWhatsappLine}
+          className="border-transparent bg-[#25D366] text-[#111B21] hover:border-transparent hover:bg-[#20BA59] hover:text-[#111B21] [&>svg]:text-white"
           disabled={!remaining.length}
           onClick={() => openChats(remaining)}
         >
@@ -77,7 +82,7 @@ function WhatsAppWebChats({ recipients, message, en }: {
 }
 
 export function GeneralNoticeRecipients({
-  recipients, removedPhones, onRemove, onRestore, message, status, en,
+  recipients, removedPhones, onSelectionChange, message, onDownloadImage, imageBusy, status, en,
 }: GeneralNoticeRecipientsProps) {
   const selected = recipients.filter(({ phone }) => !removedPhones.includes(phone));
   return (
@@ -94,47 +99,63 @@ export function GeneralNoticeRecipients({
             : (en ? 'No saved numbers for current tenants at this property.' : 'এই ভবনের বর্তমান ভাড়াটিয়াদের কোনো নম্বর সংরক্ষিত নেই।')}
         </p>
       )}
-      {selected.length > 0 && (
+      {status === 'success' && recipients.length > 0 && (
         <>
-          <p className="text-caption-1-regular text-text-secondary">
-            {en ? 'Select a flat to open its WhatsApp chat.' : 'হোয়াটসঅ্যাপ চ্যাট খুলতে ফ্ল্যাট নির্বাচন করুন।'}
-          </p>
+          <Checkbox
+            isSelected={selected.length === recipients.length}
+            isIndeterminate={selected.length > 0 && selected.length < recipients.length}
+            onChange={(checked) => onSelectionChange(checked ? [] : recipients.map(({ phone }) => phone))}
+          >
+            {en ? 'Select all recipients' : 'সব প্রাপক নির্বাচন করুন'}
+          </Checkbox>
           <ul className="flex flex-wrap gap-2">
-            {selected.map(({ phone, flatNumber }) => {
-              const label = en ? `Flat ${flatNumber}` : `ফ্ল্যাট ${flatNumber}`;
+            {recipients.map(({ phone, flatNumber }) => {
+              const isSelected = !removedPhones.includes(phone);
               return (
-                <li key={phone} className="flex items-center rounded-lg border border-border-button-default">
-                  <a
-                    className="flex flex-col rounded-l-lg px-3 py-2 hover:underline"
-                    href={message ? getWhatsAppWebChatUrl(phone, message) : getWhatsAppShareUrl(phone, '')}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                  >
-                    <span className="text-caption-1-semibold text-text-primary">{label}</span>
-                    <span dir="ltr" className="text-caption-2-regular text-text-secondary">+{phone}</span>
-                  </a>
-                  <Button
+                <li key={phone}>
+                  <button
                     type="button"
-                    variant="ghost"
-                    size="icon"
-                    onClick={() => onRemove(phone)}
-                    aria-label={en ? `Remove ${label}` : `${label} সরান`}
+                    aria-pressed={isSelected}
+                    onClick={() => onSelectionChange(isSelected
+                      ? [...removedPhones, phone]
+                      : removedPhones.filter((removed) => removed !== phone))}
+                    className={cx(
+                      'flex min-h-12 items-center gap-2 rounded-lg border px-3 py-2 text-start focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-border-focus-ring',
+                      isSelected
+                        ? 'border-accent-600 bg-accent-50/40'
+                        : 'border-border-button-default hover:border-accent-400',
+                    )}
                   >
-                    <RiCloseLine className="size-4" />
-                  </Button>
+                    <span className="flex flex-col">
+                      <span className="text-caption-1-semibold text-text-primary">
+                        {en ? `Flat ${flatNumber}` : `ফ্ল্যাট ${flatNumber}`}
+                      </span>
+                      <span dir="ltr" className="text-caption-2-regular text-text-secondary">+{phone}</span>
+                    </span>
+                    <RiCheckLine aria-hidden className={cx('size-4 text-accent-600', !isSelected && 'invisible')} />
+                  </button>
                 </li>
               );
             })}
           </ul>
-          {status === 'success' && message && (
-            <WhatsAppWebChats key={message} recipients={selected} message={message} en={en} />
-          )}
         </>
       )}
-      {recipients.some(({ phone }) => removedPhones.includes(phone)) && (
-        <Button type="button" variant="outline" onClick={onRestore}>
-          {en ? 'Restore removed recipients' : 'সরানো প্রাপকদের ফেরান'}
-        </Button>
+      {status === 'success' && selected.length > 0 && (
+        <>
+          {message === null && (
+            <div className="space-y-2">
+              <Button type="button" variant="outline" disabled={imageBusy} onClick={onDownloadImage}>
+                {en ? 'Download notice image' : 'নোটিশের ছবি ডাউনলোড করুন'}
+              </Button>
+              <p className="text-caption-1-regular text-text-secondary">
+                {en
+                  ? 'Download the PNG, open the selected chats, then attach and send the image in each chat.'
+                  : 'PNG ডাউনলোড করে নির্বাচিত চ্যাটগুলো খুলুন। প্রতিটি চ্যাটে ছবিটি সংযুক্ত করে পাঠান।'}
+              </p>
+            </div>
+          )}
+          <WhatsAppWebChats key={message ?? 'image'} recipients={selected} message={message} en={en} />
+        </>
       )}
     </section>
   );
