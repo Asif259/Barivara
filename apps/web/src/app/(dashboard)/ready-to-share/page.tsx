@@ -640,6 +640,7 @@ function ShareQueue({ ownerId }: { ownerId: string }) {
             </div>
 
             <GeneralNoticeRecipients
+              key={propertyId}
               recipients={recipientsQuery.data ?? []}
               removedPhones={removedPhones}
               onRemove={(phone) => setRemovedPhonesByProperty((previous) => ({

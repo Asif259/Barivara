@@ -92,6 +92,11 @@ export const translations = {
     tenants: 'ভাড়াটিয়া',
     agreements: 'ভাড়া চুক্তি',
     readyToShare: 'শেয়ারের জন্য প্রস্তুত',
+    openAllWhatsAppWebChats: 'হোয়াটসঅ্যাপ ওয়েবে সব চ্যাট খুলুন',
+    openNextWhatsAppWebChat: 'পরের চ্যাট খুলুন',
+    whatsAppWebChatsBlocked: 'ব্রাউজার নতুন ট্যাব খুলতে বাধা দিয়েছে। পরের চ্যাট খুলুন অথবা তালিকা থেকে একটি ফ্ল্যাট বাছুন।',
+    whatsAppWebChatsOpened: (opened: number, total: number) =>
+      `${total.toLocaleString('bn-BD')}টির মধ্যে ${opened.toLocaleString('bn-BD')}টি চ্যাট খোলা হয়েছে। হোয়াটসঅ্যাপ ওয়েবে বার্তা দেখে পাঠান।`,
     monthlyRents: 'মাসিক ভাড়া',
     payments: 'পেমেন্ট ও আদায়',
     expenses: 'খরচাপাতি',
@@ -378,6 +383,11 @@ export const translations = {
     tenants: 'Tenants',
     agreements: 'Agreements',
     readyToShare: 'Ready to Share',
+    openAllWhatsAppWebChats: 'Open all chats in WhatsApp Web',
+    openNextWhatsAppWebChat: 'Open next chat',
+    whatsAppWebChatsBlocked: 'Your browser blocked a new tab. Open the next chat or select a flat from the list.',
+    whatsAppWebChatsOpened: (opened: number, total: number) =>
+      `${opened} of ${total} chats opened. Review and send each message in WhatsApp Web.`,
     monthlyRents: 'Monthly Rents',
     payments: 'Payments & Collection',
     expenses: 'Expenses',
