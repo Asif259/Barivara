@@ -39,39 +39,27 @@ function WhatsAppWebChats({ recipients, message, en }: {
   const [blocked, setBlocked] = useState(false);
   const remaining = recipients.filter(({ phone }) => !openedPhones.includes(phone));
 
-  const openChats = (chats: NoticeRecipient[]) => {
-    const newlyOpened: string[] = [];
-    for (const { phone } of chats) {
-      // Keep tab creation inside the click event so it has user activation.
-      if (!openWhatsAppUrl(getWhatsAppWebChatUrl(phone, message)).opened) break;
-      newlyOpened.push(phone);
-    }
-    setOpenedPhones([...openedPhones, ...newlyOpened]);
-    setBlocked(newlyOpened.length < chats.length);
+  const openNextChat = () => {
+    const next = remaining[0];
+    if (!next) return;
+
+    const { opened } = openWhatsAppUrl(getWhatsAppWebChatUrl(next.phone, message));
+    setBlocked(!opened);
+    if (opened) setOpenedPhones((previous) => [...previous, next.phone]);
   };
 
   return (
     <div className="space-y-2">
-      <div className="flex flex-wrap gap-2">
-        <BoardButton
-          type="button"
-          variant="secondary"
-          leadingIcon={RiWhatsappLine}
-          className="border-transparent bg-[#25D366] text-[#111B21] hover:border-transparent hover:bg-[#20BA59] hover:text-[#111B21] [&>svg]:text-white"
-          disabled={!remaining.length}
-          onClick={() => openChats(remaining)}
-        >
-          {t.openAllWhatsAppWebChats}
-        </BoardButton>
-        <BoardButton
-          type="button"
-          variant="secondary"
-          disabled={!remaining.length}
-          onClick={() => openChats(remaining.slice(0, 1))}
-        >
-          {t.openNextWhatsAppWebChat}
-        </BoardButton>
-      </div>
+      <BoardButton
+        type="button"
+        variant="secondary"
+        leadingIcon={RiWhatsappLine}
+        className="border-transparent bg-[#25D366] text-[#111B21] hover:border-transparent hover:bg-[#20BA59] hover:text-[#111B21] [&>svg]:text-white"
+        disabled={!remaining.length}
+        onClick={openNextChat}
+      >
+        {t.openNextWhatsAppWebChat}
+      </BoardButton>
       <p role="status" className="text-caption-1-regular text-text-secondary">
         {blocked && remaining.length > 0
           ? t.whatsAppWebChatsBlocked
@@ -149,8 +137,8 @@ export function GeneralNoticeRecipients({
               </Button>
               <p className="text-caption-1-regular text-text-secondary">
                 {en
-                  ? 'Download the PNG, open the selected chats, then attach and send the image in each chat.'
-                  : 'PNG ডাউনলোড করে নির্বাচিত চ্যাটগুলো খুলুন। প্রতিটি চ্যাটে ছবিটি সংযুক্ত করে পাঠান।'}
+                  ? 'Download the PNG, then open each selected chat to attach and send the image.'
+                  : 'PNG ডাউনলোড করুন। এরপর নির্বাচিত চ্যাটগুলো একে একে খুলে ছবিটি সংযুক্ত করে পাঠান।'}
               </p>
             </div>
           )}
